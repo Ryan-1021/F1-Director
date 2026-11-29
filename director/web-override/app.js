@@ -3369,6 +3369,7 @@
           exact: p.exact,
           pit: p.pit,
           hold: p.hold,
+          holdStopped: p.holdStopped,
           hide: p.hide,
           outlap: p.outlap,
           lapScale: p.lapScale,

@@ -1279,7 +1279,21 @@
   /**
    * 正赛时间差仍贴在画面上，但本车赛段/圈数不再跟 FIELD：不当成还在跟领跑差距。
    */
-  function shouldFreezeStaleGap(c, prog, prevPlanCar, leader, leaderProg, prevByNum, leaderNum, raceGaps, pace, pit, hide, isLeader, gap) {
+  function staleGapTicks(prevPlanCar, prog, leader, leaderProg, prevByNum, leaderNum, pace) {
+    if (!prevPlanCar || !prevPlanCar.timing) return 0;
+    var prevT = prevPlanCar.timing;
+    if (!(prevT.confident || prevT.exact)) return 0;
+    if (timingAdvanced(prevT, prog)) return 0;
+    if (!fieldStillRacing(leader, leaderProg, prevByNum, leaderNum, pace)) return 0;
+    return (prevPlanCar.staleTicks | 0) + 1;
+  }
+
+  /**
+   * 正赛时间差仍贴在画面上，但本车赛段/圈数不再跟 FIELD。
+   * 领头本帧刚亮新格、跟车迷你赛段略晚数十～数百 ms 是常态：不当成 stuck。
+   * 连续多拍赛段不动且 FIELD 仍在推进才冻；停车 / 2052 / 被套圈仍立即冻。
+   */
+  function shouldFreezeStaleGap(c, prog, prevPlanCar, leader, leaderProg, prevByNum, leaderNum, raceGaps, pace, pit, hide, isLeader, gap, staleTicks) {
     if (!raceGaps || !(pace > 0) || pit || hide || isLeader) return false;
     if (gap.kind !== 'time') return false;
     if (!fieldStillRacing(leader, leaderProg, prevByNum, leaderNum, pace)) return false;
@@ -1294,7 +1308,9 @@
     var carPrevLaps = prevPlanCar.laps;
     if (leaderLaps != null && leaderPrevLaps != null && carLaps != null && carPrevLaps != null &&
         leaderLaps > leaderPrevLaps && carLaps <= carPrevLaps) return true;
-    return true;
+    if (carStoppedOnTrack(c)) return true;
+    if (prevPlanCar.hold && prevPlanCar.mode === 'hold') return true;
+    return (staleTicks | 0) >= 2;
   }
 
   function findLeader(cars) {
@@ -1352,10 +1368,14 @@
       var isLeader = !!(leader && carNumber(c) === leaderNum);
       var measured = progressFromTiming(c, sectorEnds);
       var prog = ratchetLapProgress(prevByNum[num] && prevByNum[num].timing, measured, pit || hold || !!measured.freshLap);
+      var prevPlanCarForTick = prevByNum[num];
+      var staleTicks = (!hold && fieldRacing && raceGaps && !isLeader)
+        ? staleGapTicks(prevPlanCarForTick, prog, leader, leaderProg, prevByNum, leaderNum, pace)
+        : 0;
       if (!hold && fieldRacing) {
         hold = shouldFreezeStaleGap(
           c, prog, prevByNum[num], leader, leaderProg, prevByNum, leaderNum,
-          raceGaps, pace, pit, hide, isLeader, gap
+          raceGaps, pace, pit, hide, isLeader, gap, staleTicks
         );
       }
       if (shouldHideStoppedOnGreen(
@@ -1437,6 +1457,8 @@
         pit: pit,
         outlap: outlap && !pit,
         hold: hold,
+        holdStopped: hold && carStoppedOnTrack(c),
+        staleTicks: staleTicks,
         hide: hide,
         mode: mode,
         laps: carLapCount(c),
@@ -1844,11 +1866,19 @@
       st.pit = false;
     }
 
+    if (st.hold && !flags.hold) {
+      if (st.easeTo != null) {
+        var easedRelease = sampleMotion(st, now, lapMs, frozen, flags.arc);
+        rebaseMotion(st, easedRelease, now);
+      }
+    }
+
     if (flags.hold) {
       var freezeAt = (cap != null && isFinite(cap)) ? wrap01(cap) : wrap01(target);
+      var easeHoldBack = flags.holdStopped !== false;
       if (!st.hold) {
         var shownHold = sampleMotion(st, now, lapMs, frozen, flags.arc);
-        if (wrapDelta(shownHold - freezeAt) > 0.0008) {
+        if (easeHoldBack && wrapDelta(shownHold - freezeAt) > 0.0008) {
           st.easeFrom = shownHold;
           st.easeTo = freezeAt;
           st.easeStart = now;
@@ -1862,8 +1892,11 @@
           st.vel = 0;
           st.coasting = false;
           st.coastSpeed = 0;
-        } else {
+        } else if (easeHoldBack) {
           rebaseMotion(st, freezeAt, now);
+        } else {
+          rebaseMotion(st, shownHold, now);
+          st.cap = freezeAt;
         }
       }
       st.hold = true;

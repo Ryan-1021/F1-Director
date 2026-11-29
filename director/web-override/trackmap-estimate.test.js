@@ -211,17 +211,81 @@ var crashPer1 = {
   sectors: crashS2Segs(2), stopped: false
 };
 var crashPlan1 = E.planField([crashLeader1, crashPer1], 'Race', 'Green', null, crashPlan0);
-assert(crashPlan1.cars[1].hold === true && crashPlan1.cars[1].mode === 'hold', 'crashed PER frozen');
-near(crashPlan1.cars[1].frac, (1 + 2 / 8) / 3, 0.02, 'PER stays at S2 mini-sector edge');
-var crashFollowGap = E.wrap01(crashPlan1.cars[0].frac - 8.5 / 90);
-assert(Math.abs(crashPlan1.cars[1].frac - crashFollowGap) > 0.02, 'PER does not trail leader gap');
+assert(!crashPlan1.cars[1].hold && crashPlan1.cars[1].mode === 'gap',
+  'one-frame sector lag still gap-follows; staleTicks=' + crashPlan1.cars[1].staleTicks);
 
-var crashSt = E.stepMotion(null, crashPlan1.cars[1].frac, crashPlan1.cars[1].cap, 0, 90000, false, {
-  exact: true, hold: true
+var crashLeader2 = {
+  number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 12, bestLap: '1:30.000',
+  sectors: crashS2Segs(7)
+};
+var crashPer2 = {
+  number: 11, tla: 'PER', position: 4, gap: '+8.500', numberOfLaps: 12, bestLap: '1:31.000',
+  sectors: crashS2Segs(2), stopped: false
+};
+var crashPlan2 = E.planField([crashLeader2, crashPer2], 'Race', 'Green', null, crashPlan1);
+assert(crashPlan2.cars[1].hold === true && crashPlan2.cars[1].mode === 'hold', 'crashed PER frozen after 2 stale ticks');
+near(crashPlan2.cars[1].frac, (1 + 2 / 8) / 3, 0.02, 'PER stays at S2 mini-sector edge');
+var crashFollowGap = E.wrap01(crashPlan2.cars[0].frac - 8.5 / 90);
+assert(Math.abs(crashPlan2.cars[1].frac - crashFollowGap) > 0.02, 'PER does not trail leader gap');
+assert(crashPlan2.cars[1].holdStopped === false, 'stale-gap hold is not a track stop');
+
+var crashSt = E.stepMotion(null, 0.50, crashPlan2.cars[1].cap, 0, 90000, false, {
+  exact: true, hold: true, holdStopped: false
 });
+E.rebaseMotion(crashSt, 0.50, 0);
+crashSt = E.stepMotion(crashSt, crashPlan2.cars[1].frac, crashPlan2.cars[1].cap, 100, 90000, false, {
+  exact: true, hold: true, holdStopped: false
+});
+assert(crashSt.easeTo == null, 'stale-gap hold does not ease backward from paint');
 var crashPos = E.sampleMotion(crashSt, 2000, 90000, false);
 var crashLater = E.sampleMotion(crashSt, 12000, 90000, false);
 near(crashLater, crashPos, 0.0005, 'stale-gap hold does not coast');
+
+// 领头刚亮新格、跟车赛段晚一拍：仍 gap，不回拽。
+var lagLeader0 = {
+  number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 8, bestLap: '1:30.000',
+  sectors: crashS2Segs(4)
+};
+var lagFollow0 = {
+  number: 16, tla: 'LEC', position: 2, gap: '+1.800', numberOfLaps: 8, bestLap: '1:30.200',
+  sectors: crashS2Segs(3)
+};
+var lagPlan0 = E.planField([lagLeader0, lagFollow0], 'Race', 'Green');
+var lagLeader1 = {
+  number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 8, bestLap: '1:30.000',
+  sectors: crashS2Segs(6)
+};
+var lagFollow1 = {
+  number: 16, tla: 'LEC', position: 2, gap: '+1.800', numberOfLaps: 8, bestLap: '1:30.200',
+  sectors: crashS2Segs(3)
+};
+var lagPlan1 = E.planField([lagLeader1, lagFollow1], 'Race', 'Green', null, lagPlan0);
+assert(lagPlan1.cars[1].mode === 'gap' && !lagPlan1.cars[1].hold, 'leader mini tick without follower hold');
+var lagSt = null;
+var lagPrevShown = null;
+for (var lagT = 0; lagT <= 3000; lagT += 500) {
+  lagSt = E.stepMotion(lagSt, lagPlan1.cars[1].frac, lagPlan1.cars[1].cap, lagT, 90000, false, {
+    exact: true, lapScale: lagPlan1.cars[1].lapScale
+  });
+  var lagShown = E.sampleMotion(lagSt, lagT, 90000, false);
+  assert(lagSt.easeTo == null, 'unsynced follower has no backward ease at ' + lagT);
+  if (lagPrevShown != null) {
+    assert(E.wrapDelta(lagShown - lagPrevShown) > -0.001,
+      'unsynced follower does not snap back at ' + lagT + ' from ' + lagPrevShown);
+  }
+  lagPrevShown = lagShown;
+}
+
+// hold 解除：进行中的后向 ease 不继续拉回。
+var releaseHold = E.stepMotion(null, 0.40, 0.44, 0, 90000, false, { exact: true });
+E.rebaseMotion(releaseHold, 0.48, 0);
+releaseHold = E.stepMotion(releaseHold, 0.40, 0.44, 100, 90000, false, { exact: true, hold: true });
+assert(releaseHold.easeTo != null, 'precondition: stop hold starts ease');
+var releaseMid = E.sampleMotion(releaseHold, 200, 90000, false);
+releaseHold = E.stepMotion(releaseHold, 0.55, 0.58, 200, 90000, false, { exact: true, hold: false });
+assert(releaseHold.easeTo == null, 'hold end clears in-flight rearward ease');
+var releaseShown = E.sampleMotion(releaseHold, 300, 90000, false);
+assert(releaseShown + 1e-6 >= releaseMid - 0.02, 'after hold end dot chases forward not backward');
 
 // 领跑多一圈、事故车圈数不变 → 同样冻住。
 var lapLeader0 = {
