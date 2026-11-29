@@ -1276,9 +1276,6 @@
     return false;
   }
 
-  /**
-   * 正赛时间差仍贴在画面上，但本车赛段/圈数不再跟 FIELD：不当成还在跟领跑差距。
-   */
   function staleGapTicks(prevPlanCar, prog, leader, leaderProg, prevByNum, leaderNum, pace) {
     if (!prevPlanCar || !prevPlanCar.timing) return 0;
     var prevT = prevPlanCar.timing;
