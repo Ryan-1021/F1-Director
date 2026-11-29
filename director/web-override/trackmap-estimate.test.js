@@ -171,9 +171,11 @@ var race = E.planField([
 ], 'Race', 'Green');
 assert(race.raceGaps === true, 'race gaps on');
 near(race.lapSeconds, 90, 0.01, 'ref lap');
-assert(race.cars[1].mode === 'gap', 'lec gap mode ' + race.cars[1].mode);
-var leaderFrac = race.cars[0].frac;
-near(race.cars[1].frac, E.wrap01(leaderFrac - 1.5 / 90), 0.0001, 'lec behind');
+assert(race.cars[1].mode === 'floor' || race.cars[1].mode === 'sector',
+  'lec own-sector window ' + race.cars[1].mode);
+assert(race.cars[1].frac <= race.cars[1].cap + 1e-9, 'lec clamped to own cap');
+assert(race.cars[1].doneSegs === 0, 'lec has not lit S2 minis');
+assert(race.cars[1].frac < race.cars[0].frac + 0.05, 'lec not gap-pulled level with leader');
 assert(race.cars[2].mode !== 'gap', 'lapped car not gap ' + race.cars[2].mode);
 assert(race.cars[2].sector === undefined || race.cars[2].mode === 'sector' || race.cars[2].mode === 'floor', 'sai own sectors');
 
@@ -188,7 +190,7 @@ function crashS2Segs(done) {
   ];
 }
 
-// 撞车：差距还挂着旧时间差，赛段不更新 → 冻在事故点，不跟领跑差距走。
+// 撞车：差距仍显示，本车赛段不更新 → 留在本格，不跟 gap 走、也不 stale-freeze。
 var crashLeader0 = {
   number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 12, bestLap: '1:30.000',
   sectors: crashS2Segs(4)
@@ -198,9 +200,8 @@ var crashPer0 = {
   sectors: crashS2Segs(2), stopped: false
 };
 var crashPlan0 = E.planField([crashLeader0, crashPer0], 'Race', 'Green');
-assert(crashPlan0.cars[1].mode === 'gap', 'pre-crash PER uses gap');
-var crashGapFrac = E.wrap01(crashPlan0.cars[0].frac - 8.5 / 90);
-near(crashPlan0.cars[1].frac, crashGapFrac, 0.0001, 'pre-crash gap frac');
+assert(crashPlan0.cars[1].mode === 'sector', 'pre-crash PER uses own-sector window');
+near(crashPlan0.cars[1].frac, (1 + 2 / 8) / 3, 0.02, 'pre-crash PER at S2 mini edge');
 
 var crashLeader1 = {
   number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 12, bestLap: '1:30.000',
@@ -211,8 +212,8 @@ var crashPer1 = {
   sectors: crashS2Segs(2), stopped: false
 };
 var crashPlan1 = E.planField([crashLeader1, crashPer1], 'Race', 'Green', null, crashPlan0);
-assert(!crashPlan1.cars[1].hold && crashPlan1.cars[1].mode === 'gap',
-  'one-frame sector lag still gap-follows; staleTicks=' + crashPlan1.cars[1].staleTicks);
+assert(!crashPlan1.cars[1].hold && crashPlan1.cars[1].mode === 'sector',
+  'one-frame sector lag still own-sector, no stale-freeze');
 
 var crashLeader2 = {
   number: 1, tla: 'VER', position: 1, gap: 'LEADER', numberOfLaps: 12, bestLap: '1:30.000',
@@ -223,23 +224,27 @@ var crashPer2 = {
   sectors: crashS2Segs(2), stopped: false
 };
 var crashPlan2 = E.planField([crashLeader2, crashPer2], 'Race', 'Green', null, crashPlan1);
-assert(crashPlan2.cars[1].hold === true && crashPlan2.cars[1].mode === 'hold', 'crashed PER frozen after 2 stale ticks');
+assert(!crashPlan2.cars[1].hold && crashPlan2.cars[1].mode === 'sector',
+  'stale sectors do not hard-freeze PER');
 near(crashPlan2.cars[1].frac, (1 + 2 / 8) / 3, 0.02, 'PER stays at S2 mini-sector edge');
 var crashFollowGap = E.wrap01(crashPlan2.cars[0].frac - 8.5 / 90);
 assert(Math.abs(crashPlan2.cars[1].frac - crashFollowGap) > 0.02, 'PER does not trail leader gap');
-assert(crashPlan2.cars[1].holdStopped === false, 'stale-gap hold is not a track stop');
 
-var crashSt = E.stepMotion(null, 0.50, crashPlan2.cars[1].cap, 0, 90000, false, {
-  exact: true, hold: true, holdStopped: false
-});
-E.rebaseMotion(crashSt, 0.50, 0);
-crashSt = E.stepMotion(crashSt, crashPlan2.cars[1].frac, crashPlan2.cars[1].cap, 100, 90000, false, {
-  exact: true, hold: true, holdStopped: false
-});
-assert(crashSt.easeTo == null, 'stale-gap hold does not ease backward from paint');
-var crashPos = E.sampleMotion(crashSt, 2000, 90000, false);
-var crashLater = E.sampleMotion(crashSt, 12000, 90000, false);
-near(crashLater, crashPos, 0.0005, 'stale-gap hold does not coast');
+var crashSt = null;
+var crashPrevShown = null;
+for (var crashT = 0; crashT <= 3000; crashT += 500) {
+  crashSt = E.stepMotion(crashSt, crashPlan2.cars[1].frac, crashPlan2.cars[1].cap, crashT, 90000, false, {
+    exact: crashPlan2.cars[1].exact, lapScale: crashPlan2.cars[1].lapScale,
+    sector: crashPlan2.cars[1].sector, doneSegs: crashPlan2.cars[1].doneSegs
+  });
+  var crashShown = E.sampleMotion(crashSt, crashT, 90000, false);
+  assert(!crashSt.hold, 'stale-gap follower keeps cruising, not hold at ' + crashT);
+  if (crashPrevShown != null) {
+    assert(E.wrapDelta(crashShown - crashPrevShown) > -0.001,
+      'stale-sector follower advances at ' + crashT);
+  }
+  crashPrevShown = crashShown;
+}
 
 // 领头刚亮新格、跟车赛段晚一拍：仍 gap，不回拽。
 var lagLeader0 = {
@@ -260,7 +265,8 @@ var lagFollow1 = {
   sectors: crashS2Segs(3)
 };
 var lagPlan1 = E.planField([lagLeader1, lagFollow1], 'Race', 'Green', null, lagPlan0);
-assert(lagPlan1.cars[1].mode === 'gap' && !lagPlan1.cars[1].hold, 'leader mini tick without follower hold');
+assert((lagPlan1.cars[1].mode === 'sector' || lagPlan1.cars[1].mode === 'floor') && !lagPlan1.cars[1].hold,
+  'leader mini tick without follower hard-freeze');
 var lagSt = null;
 var lagPrevShown = null;
 for (var lagT = 0; lagT <= 3000; lagT += 500) {
@@ -327,8 +333,10 @@ var normLec1 = {
   sectors: crashS2Segs(3)
 };
 var normPlan1 = E.planField([normLeader1, normLec1], 'Race', 'Green', null, normPlan0);
-assert(normPlan1.cars[1].mode === 'gap' && !normPlan1.cars[1].hold, 'LEC still gap-following');
-near(normPlan1.cars[1].frac, E.wrap01(normPlan1.cars[0].frac - 1.4 / 90), 0.0001, 'LEC gap tracks leader');
+assert((normPlan1.cars[1].mode === 'sector' || normPlan1.cars[1].mode === 'floor') && !normPlan1.cars[1].hold,
+  'LEC still own-sector');
+assert(normPlan1.cars[1].frac <= normPlan1.cars[1].cap + 1e-9, 'LEC within sector cap');
+assert(normPlan1.cars[1].doneSegs >= 3, 'LEC own minis advanced');
 
 // 未标 Started 时停车仍 hold（非绿旗全速判定）。
 assert(E.planField([
@@ -751,7 +759,68 @@ function raceGapCar(gap) {
 var raceFade0 = E.planField([raceLead4, raceGapCar('+1.500')], 'Race', 'Green');
 var raceFade1 = E.planField([raceLead3, raceGapCar('+1.500')], 'Race', 'Green', null, raceFade0);
 near(raceFade1.cars[0].frac, raceFade0.cars[0].frac, 1e-9, 'race leader prefix fade does not drop frac');
-near(raceFade1.cars[1].frac, raceFade0.cars[1].frac, 1e-9, 'gap cars keep the ratcheted leader');
+near(raceFade1.cars[1].frac, raceFade0.cars[1].frac, 1e-9, 'race follower keeps ratcheted own-sector frac');
+
+// 同格三车：interval 拉开，不叠在同一点。
+function packS2(done) {
+  var segs = [];
+  var i;
+  for (i = 0; i < 8; i++) segs.push(i < done ? 2048 : 0);
+  return [
+    { value: '30.000', segments: [2048, 2048, 2048] },
+    { value: '31.000', segments: segs },
+    { value: '', segments: [0, 0, 0, 0] }
+  ];
+}
+var packPlan = E.planField([
+  { number: 1, tla: 'VER', position: 1, gap: 'LEADER', bestLap: '1:30.000', sectors: packS2(6) },
+  { number: 16, tla: 'LEC', position: 2, gap: '+2.000', interval: '+1.200', bestLap: '1:30.200', sectors: packS2(4) },
+  { number: 44, tla: 'HAM', position: 3, gap: '+3.500', interval: '+1.500', bestLap: '1:30.400', sectors: packS2(4) }
+], 'Race', 'Green');
+assert(packPlan.cars[1].frac < packPlan.cars[0].frac - 0.005, 'P2 behind P1 after clamp');
+assert(packPlan.cars[2].frac < packPlan.cars[1].frac - 0.0001, 'P3 behind P2 after clamp');
+assert(Math.abs(packPlan.cars[1].frac - packPlan.cars[2].frac) > 0.0005, 'pack not stacked');
+assert(packPlan.cars[1].frac <= packPlan.cars[1].cap + 1e-9, 'P2 respects cap');
+assert(packPlan.cars[1].frac >= (1 + 4 / 8) / 3 - 0.001, 'P2 not before own mini floor');
+assert(packPlan.cars[2].frac <= packPlan.cars[2].cap + 1e-9, 'P3 not beyond own cap');
+
+// interval 不能把车推过赛段上限（想象中的下一格）。
+var tightCapLead = {
+  number: 1, tla: 'VER', position: 1, gap: 'LEADER', bestLap: '1:30.000', sectors: packS2(8)
+};
+var tightCapFollow = {
+  number: 16, tla: 'LEC', position: 2, gap: '+0.200', interval: '+0.050', bestLap: '1:30.200',
+  sectors: packS2(2)
+};
+var tightPlan = E.planField([tightCapLead, tightCapFollow], 'Race', 'Green');
+assert(tightPlan.cars[1].frac <= tightPlan.cars[1].cap + 1e-9, 'interval clamped at sector cap');
+assert(tightPlan.cars[1].frac < tightPlan.cars[0].frac - 0.001, 'cannot jump into leader next cell');
+
+// interval 不能把车拉回上一格下限之下。
+var tightFloorFollow = {
+  number: 16, tla: 'LEC', position: 2, gap: '+8.000', interval: '+7.000', bestLap: '1:30.200',
+  sectors: packS2(5)
+};
+var tightFloorPlan = E.planField([
+  { number: 1, tla: 'VER', position: 1, gap: 'LEADER', bestLap: '1:30.000', sectors: packS2(8) },
+  tightFloorFollow
+], 'Race', 'Green');
+var tightOwnFloor = (1 + 5 / 8) / 3;
+assert(tightFloorPlan.cars[1].frac + 1e-9 >= tightOwnFloor - 0.001,
+  'huge interval does not pull below own mini floor');
+
+assert(quali.raceGaps === false && quali.cars[0].mode === 'grid',
+  'quali placement unchanged');
+
+// 赛段 stale 不触发后向 ease（只有真后撤才 ease）。
+var staleEaseSt = E.stepMotion(null, 0.42, 0.44, 0, 90000, false, {
+  exact: true, sector: 1, doneSegs: 2
+});
+E.rebaseMotion(staleEaseSt, 0.43, 0);
+staleEaseSt = E.stepMotion(staleEaseSt, 0.42, 0.44, 100, 90000, false, {
+  exact: true, sector: 1, doneSegs: 2
+});
+assert(staleEaseSt.easeTo == null, 'stale sector target does not rearward ease');
 
 // 正赛差距在 1s 一拍里抖动：外推点不能跟着 cap 往回夹。
 function gapCar(gap) {
