@@ -57,12 +57,37 @@ function Find-AppBrowser {
     return $null
 }
 
+function Test-DirectorTrackedJavaExited {
+    $proc = $script:JavaProc
+    if (-not $proc) { return $true }
+    try { return $proc.HasExited } catch { return $true }
+}
+
+function Stop-Port8720ListenerLeftovers {
+    if (Test-DirectorPort8720Free) { return }
+    try {
+        Get-NetTCPConnection -LocalPort 8720 -State Listen -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique |
+            ForEach-Object { if ($_) { Stop-Process -Id $_ -Force } }
+    } catch {}
+}
+
 function Stop-F1Director {
+    param(
+        # Everyday close: after Stop-TrackedJava, skip slow leftover sweeps when
+        # our Java child is already gone and :8720 is not listening.
+        [switch]$FastLeftoversWhenClean
+    )
     $ErrorActionPreference = 'SilentlyContinue'
     # Our child, if this session started one. HasExited is checked first so a
     # reused PID is not killed. Closing this console also delivers CTRL_CLOSE
     # to Java because it shares the console.
     Stop-TrackedJava
+    if ($FastLeftoversWhenClean) {
+        if ((Test-DirectorTrackedJavaExited) -and (Test-DirectorPort8720Free)) {
+            return $true
+        }
+    }
     Get-CimInstance Win32_Process |
         Where-Object {
             $_.Name -match '^(java|javaw)\.exe$' -and
@@ -75,11 +100,8 @@ function Stop-F1Director {
     # above and port 8720 below are what stop the server.
     & taskkill.exe /FI "WINDOWTITLE eq F1-Director-Server*" /T /F 2>$null | Out-Null
     & taskkill.exe /FI "WINDOWTITLE eq F1-RaceControl-Server*" /T /F 2>$null | Out-Null
-    try {
-        Get-NetTCPConnection -LocalPort 8720 -State Listen -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty OwningProcess -Unique |
-            ForEach-Object { if ($_) { Stop-Process -Id $_ -Force } }
-    } catch {}
+    Stop-Port8720ListenerLeftovers
+    return $false
 }
 
 function Test-Health {
@@ -627,8 +649,10 @@ if ($stopReason -eq 'goodbye') {
 } else {
     Write-Host 'Stopping Director server...'
 }
-Stop-F1Director
-Start-Sleep -Milliseconds 150
+$quickStop = Stop-F1Director -FastLeftoversWhenClean
+if (-not $quickStop) {
+    Start-Sleep -Milliseconds 150
+}
 Write-JavaLogs
 Stop-JavaPumps
 Write-Host 'Stopped.'

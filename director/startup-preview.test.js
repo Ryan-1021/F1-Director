@@ -78,6 +78,30 @@ assert(sources.app.indexOf('HEALTH_BOOT_POLL_MS') !== -1, 'faster boot health po
 assert(sources.app.indexOf('正在连接服务') !== -1, 'boot status copy in app');
 assert(sources.html.indexOf('正在连接服务') !== -1, 'boot status copy in HTML');
 
+assert(startCmd.indexOf('All stopped. You can close this window.') !== -1,
+  'Start.cmd prints immediate-exit success message');
+assert(!/All stopped\. You can close this window\.[\s\S]*timeout \/t 3/i.test(startCmd),
+  'Start.cmd does not wait after All stopped success path');
+
+var stopFnStart = ps1.indexOf('function Stop-F1Director');
+var stopFnEnd = ps1.indexOf('function Test-Health');
+var stopFn = ps1.slice(stopFnStart, stopFnEnd);
+assert(stopFn.indexOf('FastLeftoversWhenClean') !== -1,
+  'Stop-F1Director supports fast everyday-close leftovers');
+assert(stopFn.indexOf('Stop-Port8720ListenerLeftovers') !== -1,
+  'Stop-F1Director delegates port kill via Stop-Port8720ListenerLeftovers');
+var portLeftoverFnStart = ps1.indexOf('function Stop-Port8720ListenerLeftovers');
+var portLeftoverFnEnd = ps1.indexOf('function Stop-F1Director');
+var portLeftoverFn = ps1.slice(portLeftoverFnStart, portLeftoverFnEnd);
+assert(portLeftoverFn.indexOf('Test-DirectorPort8720Free') !== -1,
+  'port leftover kill checks listeners before Get-NetTCPConnection');
+assert(/if \(Test-DirectorPort8720Free\) \{ return \}/.test(portLeftoverFn),
+  'port leftover kill skips Get-NetTCPConnection when 8720 is free');
+assert(/Stop-F1Director -FastLeftoversWhenClean/.test(ps1),
+  'run loop stop uses fast leftover mode');
+assert(/if \(-not \$quickStop\) \{[\s\S]*Start-Sleep -Milliseconds 150/.test(ps1),
+  '150ms post-stop sleep skipped on fast everyday close');
+
 if (failed) {
   console.error(failed + ' failed');
   process.exit(1);

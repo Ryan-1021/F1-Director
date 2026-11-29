@@ -22,18 +22,27 @@ function Stop-F1Director {
     #    the jar command line above and port 8720 below stop the server.
     & taskkill.exe /FI "WINDOWTITLE eq F1-Director-Server*" /T /F 2>$null | Out-Null
 
-    # 3) anything still listening on 8720
+    # 3) anything still listening on 8720 (cheap listener scan before slow PID lookup)
+    $portBusy = $false
     try {
-        Get-NetTCPConnection -LocalPort 8720 -State Listen -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty OwningProcess -Unique |
-            ForEach-Object {
-                if ($_ -and $_ -notin $script:killed) {
-                    Write-Host ("  kill port-8720 PID {0}" -f $_)
-                    Stop-Process -Id $_ -Force
-                    $script:killed += $_
-                }
-            }
+        $props = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+        foreach ($ep in $props.GetActiveTcpListeners()) {
+            if ($ep.Port -eq 8720) { $portBusy = $true; break }
+        }
     } catch {}
+    if ($portBusy) {
+        try {
+            Get-NetTCPConnection -LocalPort 8720 -State Listen -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty OwningProcess -Unique |
+                ForEach-Object {
+                    if ($_ -and $_ -notin $script:killed) {
+                        Write-Host ("  kill port-8720 PID {0}" -f $_)
+                        Stop-Process -Id $_ -Force
+                        $script:killed += $_
+                    }
+                }
+        } catch {}
+    }
 
     if (-not $killed -or $killed.Count -eq 0) {
         Write-Host '  (no F1 Director java process was running)'

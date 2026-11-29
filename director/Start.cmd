@@ -75,5 +75,4 @@ if not "%RC%"=="0" (
   exit /b %RC%
 )
 echo All stopped. You can close this window.
-timeout /t 3 >nul
 exit /b 0
