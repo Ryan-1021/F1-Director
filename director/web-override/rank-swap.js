@@ -214,9 +214,11 @@
       return { animated: false };
     }
 
+    var isActive = opts.isActive;
     var done = false;
     function finish() {
       if (done) return;
+      if (isActive && !isActive()) return;
       done = true;
       for (var j = 0; j < moving.length; j++) {
         moving[j].removeEventListener('transitionend', onEnd);
@@ -279,8 +281,39 @@
     var canFlip = !reduce && oldRows.length > 0 && plan.moved.length > 0;
     var firsts = null;
 
-    table.__rankSwapGen = (table.__rankSwapGen || 0) + 1;
-    var gen = table.__rankSwapGen;
+    // Mid-flip live tick: DOM already matches feed order; defer POS, keep arrows.
+    if (
+      table.classList.contains('rank-swapping') &&
+      table.__rankSwapFlipId != null &&
+      plan.same &&
+      oldRows.length > 0 &&
+      !reduce
+    ) {
+      var pendingRefresh = [];
+      var mi;
+      var mcar;
+      var mk;
+      var mtr;
+      for (mi = 0; mi < cars.length; mi++) {
+        mcar = cars[mi];
+        mk = carKey(mcar);
+        mtr = mk ? byKey[mk] : null;
+        if (!mtr) {
+          mtr = buildRow(mcar);
+          pendingRefresh.push({ tr: mtr, car: mcar });
+          continue;
+        }
+        patchRow(mtr, mcar, { deferPlace: true });
+        pendingRefresh.push({ tr: mtr, car: mcar });
+      }
+      table.__rankSwapPending = pendingRefresh;
+      return {
+        animated: true,
+        moved: [],
+        same: true,
+        midFlipRefresh: true
+      };
+    }
 
     if (canFlip) {
       firsts = collectFirsts(oldRows);
@@ -292,6 +325,8 @@
     } else {
       table.classList.remove('rank-swapping');
       clearStripe(oldRows);
+      table.__rankSwapFlipId = null;
+      table.__rankSwapPending = null;
     }
 
     var nextRows = [];
@@ -326,20 +361,30 @@
       for (i = 0; i < nextRows.length; i++) parent.appendChild(nextRows[i]);
     }
 
-    function applyAllPlace() {
-      if (table.__rankSwapGen !== gen) return;
-      for (var p = 0; p < pending.length; p++) applyPlace(pending[p].tr, pending[p].car);
-      table.classList.remove('rank-swapping');
-      clearStripe(nextRows);
-    }
-
     if (!canFlip) {
       for (i = 0; i < nextRows.length; i++) applyPlace(nextRows[i], cars[i]);
       return { animated: false, moved: plan.moved, same: plan.same };
     }
 
+    var flipId = (table.__rankSwapFlipId || 0) + 1;
+    table.__rankSwapFlipId = flipId;
+    table.__rankSwapPending = pending;
+
+    function applyAllPlace() {
+      if (table.__rankSwapFlipId !== flipId) return;
+      var snap = table.__rankSwapPending || pending;
+      for (var p = 0; p < snap.length; p++) applyPlace(snap[p].tr, snap[p].car);
+      table.classList.remove('rank-swapping');
+      table.__rankSwapFlipId = null;
+      table.__rankSwapPending = null;
+      clearStripe(dataRows(table));
+    }
+
     playFlip(nextRows, firsts, {
       durationMs: duration,
+      isActive: function () {
+        return table.__rankSwapFlipId === flipId;
+      },
       onDone: applyAllPlace
     });
     return { animated: true, moved: plan.moved, same: false };
