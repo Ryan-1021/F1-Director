@@ -21,7 +21,7 @@ var cmd = fs.readFileSync(path.join(__dirname, 'Pack-Release.cmd'), 'utf8')
 var publish = fs.readFileSync(path.join(__dirname, 'Publish-Web.cmd'), 'utf8')
 var version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
 
-assert(version === '0.2.17+20261122', 'VERSION is 0.2.17+20261122')
+assert(version === '0.2.20+20261129', 'VERSION is 0.2.20+20261129')
 assert(cmd.indexOf('Pack-Release.ps1') !== -1, 'wrapper invokes Pack-Release.ps1')
 assert(ps1.indexOf('Publish-Web.cmd') !== -1, 'pack runs Publish-Web')
 assert(ps1.indexOf('D:\\Develop') !== -1, 'default output under D:\\Develop')
