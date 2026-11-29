@@ -134,6 +134,9 @@ var trackFn = ps1.slice(trackFnStart, trackFnEnd);
 assert(trackFn.indexOf('DirectorAppTrackingLocked) { return') === -1,
   'Update-DirectorAppTracking keeps resolving hwnd after pid is known');
 
+assert(!/\$(?:pid)(?![\w:])\s*=/i.test(ps1),
+  'Run-Director.ps1 must not assign to $PID/$pid (read-only automatic variable on PS 5.1)');
+
 function directorAppTitleMatches(title) {
   if (!title) return false;
   if (/Director Console/i.test(title)) return false;
