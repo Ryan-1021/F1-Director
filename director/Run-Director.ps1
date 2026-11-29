@@ -37,6 +37,18 @@ $GoodbyeGraceSec = 3
 $MissGraceSec = 5
 # How long to wait for the first heartbeat after opening the browser.
 $FirstBeatWaitSec = 90
+$MainLoopSleepMs = 400
+$PendingGoodbyeLoopSleepMs = 50
+# Ignore a brief hwnd/PID blip so F5 does not trip the fast-close path.
+$AppWindowGoneCushionMs = 150
+
+$script:DirectorLaunchedAppMode = $false
+$script:DirectorAppWindowHwnd = [IntPtr]::Zero
+$script:DirectorAppBrowserPid = $null
+$script:DirectorAppTrackingLocked = $false
+$script:DirectorAppHadWindow = $false
+$script:DirectorAppUiGoneSinceUtc = $null
+$script:DirectorAppWindowApiReady = $false
 
 function Find-AppBrowser {
     $candidates = @(
@@ -266,13 +278,162 @@ function Stop-JavaPumps {
     $script:JavaPumps = @()
 }
 
+function Initialize-DirectorAppWindowApi {
+    if ('DirectorAppWindow' -as [type]) {
+        $script:DirectorAppWindowApiReady = $true
+        return
+    }
+    try {
+        Add-Type -ErrorAction Stop -WarningAction SilentlyContinue -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class DirectorAppWindow {
+    public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")]
+    public static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll")]
+    static extern bool EnumWindows(EnumProc lpEnum, IntPtr lParam);
+    static bool DirectorAppTitle(string t) {
+        if (string.IsNullOrEmpty(t)) return false;
+        if (t.IndexOf("Director Console", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        return t.IndexOf("\u5BFC\u64AD\u53F0", StringComparison.Ordinal) >= 0;
+    }
+    public static IntPtr FindTopLevelWindowForPid(int pid) {
+        if (pid <= 0) return IntPtr.Zero;
+        IntPtr match = IntPtr.Zero;
+        EnumWindows((hWnd, lParam) => {
+            if (!IsWindowVisible(hWnd)) return true;
+            uint winPid;
+            GetWindowThreadProcessId(hWnd, out winPid);
+            if ((int)winPid != pid) return true;
+            var sb = new StringBuilder(512);
+            GetWindowText(hWnd, sb, sb.Capacity);
+            if (!DirectorAppTitle(sb.ToString())) return true;
+            match = hWnd;
+            return false;
+        }, IntPtr.Zero);
+        return match;
+    }
+}
+'@
+        $script:DirectorAppWindowApiReady = $true
+    } catch {
+        $script:DirectorAppWindowApiReady = $false
+    }
+}
+
+function Get-DirectorAppBrowserPid {
+    try {
+        $rows = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.CommandLine -and
+                ($_.Name -eq 'msedge.exe' -or $_.Name -eq 'chrome.exe') -and
+                ($_.CommandLine -like '*--app=*director.html*')
+            })
+        if ($rows.Count -gt 0) { return [int]$rows[0].ProcessId }
+    } catch {}
+    return $null
+}
+
+function Set-DirectorAppWindowHwnd {
+    param([IntPtr]$Hwnd)
+    if ($Hwnd -eq [IntPtr]::Zero) { return }
+    if ($script:DirectorAppWindowHwnd -ne $Hwnd) {
+        $script:DirectorAppWindowHwnd = $Hwnd
+        $script:DirectorAppUiGoneSinceUtc = $null
+    }
+    $script:DirectorAppHadWindow = $true
+}
+
+function Update-DirectorAppTracking {
+    if (-not $script:DirectorLaunchedAppMode) { return }
+    if (-not $script:DirectorAppWindowApiReady) { return }
+    if (-not $script:DirectorAppBrowserPid) {
+        $foundPid = Get-DirectorAppBrowserPid
+        if ($foundPid) {
+            $script:DirectorAppBrowserPid = $foundPid
+            $script:DirectorAppTrackingLocked = $true
+        }
+    }
+    if (-not $script:DirectorAppBrowserPid) { return }
+
+    $pid = [int]$script:DirectorAppBrowserPid
+    $bound = $false
+    if ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero) {
+        try { $bound = [DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd) } catch {}
+    }
+    try {
+        $onPid = [DirectorAppWindow]::FindTopLevelWindowForPid($pid)
+        if ($onPid -ne [IntPtr]::Zero) {
+            Set-DirectorAppWindowHwnd -Hwnd $onPid
+            return
+        }
+    } catch {}
+    if (-not $bound) {
+        $script:DirectorAppWindowHwnd = [IntPtr]::Zero
+    }
+}
+
+function Test-DirectorAppUiAlive {
+    if (-not $script:DirectorAppTrackingLocked) { return $true }
+    if (-not $script:DirectorAppBrowserPid) { return $true }
+    $pidOk = $false
+    try {
+        $p = Get-Process -Id $script:DirectorAppBrowserPid -ErrorAction Stop
+        $pidOk = -not $p.HasExited
+    } catch {}
+    if (-not $pidOk) { return $false }
+    # Title may lag behind $ready; do not treat "no hwnd yet" as a close.
+    if (-not $script:DirectorAppHadWindow) { return $true }
+    if ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero) {
+        try {
+            if ([DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd)) {
+                return $true
+            }
+        } catch {}
+    }
+    if (-not $script:DirectorAppWindowApiReady) { return $true }
+    try {
+        $rebind = [DirectorAppWindow]::FindTopLevelWindowForPid([int]$script:DirectorAppBrowserPid)
+        if ($rebind -ne [IntPtr]::Zero) {
+            Set-DirectorAppWindowHwnd -Hwnd $rebind
+            return $true
+        }
+    } catch {}
+    return $false
+}
+
+function Test-DirectorAppUiGoneReadyToStop {
+    if (-not $script:DirectorAppTrackingLocked) { return $false }
+    if (Test-DirectorAppUiAlive) {
+        $script:DirectorAppUiGoneSinceUtc = $null
+        return $false
+    }
+    if (-not $script:DirectorAppUiGoneSinceUtc) {
+        $script:DirectorAppUiGoneSinceUtc = [DateTime]::UtcNow
+        return $false
+    }
+    $goneMs = ([DateTime]::UtcNow - $script:DirectorAppUiGoneSinceUtc).TotalMilliseconds
+    return ($goneMs -ge $AppWindowGoneCushionMs)
+}
+
 function Open-DirectorBrowser {
+    $script:DirectorLaunchedAppMode = $false
     $browser = Find-AppBrowser
     if ($browser) {
         $appArg = "--app=$DirectorUrl"
         Write-Host ("Opening director in app mode: {0} {1}" -f $browser, $appArg)
         # Extensions off in this --app window only; normal Edge profile browsing unchanged.
         Start-Process -FilePath $browser -ArgumentList @($appArg, '--disable-extensions')
+        $script:DirectorLaunchedAppMode = $true
+        Initialize-DirectorAppWindowApi
     } else {
         Write-Host ("[!] Edge/Chrome not found; falling back to default browser: {0}" -f $DirectorUrl)
         Start-Process $DirectorUrl
@@ -606,6 +767,10 @@ try {
             }
         } catch {}
 
+        if ($ready -and $script:DirectorLaunchedAppMode) {
+            Update-DirectorAppTracking
+        }
+
         # Explicit goodbye: stop soon unless a heartbeat cancels it.
         if ($hb.Ok -and $hb.PendingStopUtc) {
             $byeAge = ([DateTime]::UtcNow - $hb.PendingStopUtc).TotalSeconds
@@ -613,6 +778,15 @@ try {
                 $stopReason = 'goodbye'
                 break
             }
+            if (Test-DirectorAppUiGoneReadyToStop) {
+                $stopReason = 'goodbye'
+                break
+            }
+        }
+
+        if ($hb.Ok -and $hb.SeenBeat -and (Test-DirectorAppUiGoneReadyToStop)) {
+            $stopReason = 'app-window'
+            break
         }
 
         if ($hb.Ok -and $hb.SeenBeat -and $hb.LastBeatUtc) {
@@ -636,7 +810,11 @@ try {
             }
         }
 
-        Start-Sleep -Milliseconds 400
+        $loopSleepMs = $MainLoopSleepMs
+        if ($hb.Ok -and $hb.PendingStopUtc) {
+            $loopSleepMs = $PendingGoodbyeLoopSleepMs
+        }
+        Start-Sleep -Milliseconds $loopSleepMs
     }
 } catch {
     $stopReason = 'error'
@@ -645,7 +823,9 @@ try {
 }
 
 if ($stopReason -eq 'goodbye') {
-    Write-Host 'Director tab closed (goodbye, ~3s). Stopping Director server...'
+    Write-Host 'Director tab closed (goodbye). Stopping Director server...'
+} elseif ($stopReason -eq 'app-window') {
+    Write-Host 'Director app window closed. Stopping Director server...'
 } elseif ($stopReason -eq 'heartbeat') {
     Write-Host 'Director tab closed (heartbeat lost, ~5s miss grace). Stopping Director server...'
 } elseif ($stopReason -eq 'enter') {
