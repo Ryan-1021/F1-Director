@@ -46,6 +46,7 @@ $script:DirectorLaunchedAppMode = $false
 $script:DirectorAppWindowHwnd = [IntPtr]::Zero
 $script:DirectorAppBrowserPid = $null
 $script:DirectorAppTrackingLocked = $false
+$script:DirectorAppHadWindow = $false
 $script:DirectorAppUiGoneSinceUtc = $null
 $script:DirectorAppWindowApiReady = $false
 
@@ -299,10 +300,10 @@ public static class DirectorAppWindow {
     static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     [DllImport("user32.dll")]
     static extern bool EnumWindows(EnumProc lpEnum, IntPtr lParam);
-    static bool DirectorTitle(string t) {
+    static bool DirectorAppTitle(string t) {
         if (string.IsNullOrEmpty(t)) return false;
-        if (t.IndexOf("\u5BFC\u64AD\u53F0", StringComparison.Ordinal) >= 0) return true;
-        return t.IndexOf("Director", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (t.IndexOf("Director Console", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        return t.IndexOf("\u5BFC\u64AD\u53F0", StringComparison.Ordinal) >= 0;
     }
     public static IntPtr FindTopLevelWindowForPid(int pid) {
         if (pid <= 0) return IntPtr.Zero;
@@ -314,19 +315,7 @@ public static class DirectorAppWindow {
             if ((int)winPid != pid) return true;
             var sb = new StringBuilder(512);
             GetWindowText(hWnd, sb, sb.Capacity);
-            if (!DirectorTitle(sb.ToString())) return true;
-            match = hWnd;
-            return false;
-        }, IntPtr.Zero);
-        return match;
-    }
-    public static IntPtr FindDirectorWindowByTitle() {
-        IntPtr match = IntPtr.Zero;
-        EnumWindows((hWnd, lParam) => {
-            if (!IsWindowVisible(hWnd)) return true;
-            var sb = new StringBuilder(512);
-            GetWindowText(hWnd, sb, sb.Capacity);
-            if (!DirectorTitle(sb.ToString())) return true;
+            if (!DirectorAppTitle(sb.ToString())) return true;
             match = hWnd;
             return false;
         }, IntPtr.Zero);
@@ -353,61 +342,72 @@ function Get-DirectorAppBrowserPid {
     return $null
 }
 
+function Set-DirectorAppWindowHwnd {
+    param([IntPtr]$Hwnd)
+    if ($Hwnd -eq [IntPtr]::Zero) { return }
+    if ($script:DirectorAppWindowHwnd -ne $Hwnd) {
+        $script:DirectorAppWindowHwnd = $Hwnd
+        $script:DirectorAppUiGoneSinceUtc = $null
+    }
+    $script:DirectorAppHadWindow = $true
+}
+
 function Update-DirectorAppTracking {
     if (-not $script:DirectorLaunchedAppMode) { return }
-    if ($script:DirectorAppTrackingLocked) { return }
     if (-not $script:DirectorAppWindowApiReady) { return }
     if (-not $script:DirectorAppBrowserPid) {
         $foundPid = Get-DirectorAppBrowserPid
-        if ($foundPid) { $script:DirectorAppBrowserPid = $foundPid }
+        if ($foundPid) {
+            $script:DirectorAppBrowserPid = $foundPid
+            $script:DirectorAppTrackingLocked = $true
+        }
     }
-    $hwndOk = $false
+    if (-not $script:DirectorAppBrowserPid) { return }
+
+    $pid = [int]$script:DirectorAppBrowserPid
+    $bound = $false
     if ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero) {
-        try { $hwndOk = [DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd) } catch {}
+        try { $bound = [DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd) } catch {}
     }
-    if (-not $hwndOk) {
-        $newHwnd = [IntPtr]::Zero
-        if ($script:DirectorAppBrowserPid) {
-            try {
-                $newHwnd = [DirectorAppWindow]::FindTopLevelWindowForPid([int]$script:DirectorAppBrowserPid)
-            } catch {}
+    try {
+        $onPid = [DirectorAppWindow]::FindTopLevelWindowForPid($pid)
+        if ($onPid -ne [IntPtr]::Zero) {
+            Set-DirectorAppWindowHwnd -Hwnd $onPid
+            return
         }
-        if ($newHwnd -eq [IntPtr]::Zero) {
-            try { $newHwnd = [DirectorAppWindow]::FindDirectorWindowByTitle() } catch {}
-        }
-        if ($newHwnd -ne [IntPtr]::Zero) {
-            $script:DirectorAppWindowHwnd = $newHwnd
-        }
-    }
-    $haveHwnd = ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero)
-    $havePid = ($null -ne $script:DirectorAppBrowserPid)
-    if ($haveHwnd -or $havePid) {
-        $script:DirectorAppTrackingLocked = $true
+    } catch {}
+    if (-not $bound) {
+        $script:DirectorAppWindowHwnd = [IntPtr]::Zero
     }
 }
 
 function Test-DirectorAppUiAlive {
     if (-not $script:DirectorAppTrackingLocked) { return $true }
-    $haveSignal = $false
-    $hwndOk = $true
-    $pidOk = $true
+    if (-not $script:DirectorAppBrowserPid) { return $true }
+    $pidOk = $false
+    try {
+        $p = Get-Process -Id $script:DirectorAppBrowserPid -ErrorAction Stop
+        $pidOk = -not $p.HasExited
+    } catch {}
+    if (-not $pidOk) { return $false }
+    # Title may lag behind $ready; do not treat "no hwnd yet" as a close.
+    if (-not $script:DirectorAppHadWindow) { return $true }
     if ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero) {
-        $haveSignal = $true
-        $hwndOk = $false
-        if ($script:DirectorAppWindowApiReady) {
-            try { $hwndOk = [DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd) } catch {}
-        }
-    }
-    if ($script:DirectorAppBrowserPid) {
-        $haveSignal = $true
-        $pidOk = $false
         try {
-            $p = Get-Process -Id $script:DirectorAppBrowserPid -ErrorAction Stop
-            $pidOk = -not $p.HasExited
+            if ([DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd)) {
+                return $true
+            }
         } catch {}
     }
-    if (-not $haveSignal) { return $true }
-    return ($hwndOk -and $pidOk)
+    if (-not $script:DirectorAppWindowApiReady) { return $true }
+    try {
+        $rebind = [DirectorAppWindow]::FindTopLevelWindowForPid([int]$script:DirectorAppBrowserPid)
+        if ($rebind -ne [IntPtr]::Zero) {
+            Set-DirectorAppWindowHwnd -Hwnd $rebind
+            return $true
+        }
+    } catch {}
+    return $false
 }
 
 function Test-DirectorAppUiGoneReadyToStop {
