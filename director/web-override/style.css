@@ -951,7 +951,7 @@ table.sectors td.col-tyre .ttyre {
   min-width: 1.65em;
   max-width: 1.65em;
   height: 1.15em;
-  padding: 0;
+  padding: 0.08em 0 0;
   box-sizing: border-box;
   vertical-align: middle;
 }
@@ -1182,8 +1182,8 @@ table.kv tr:last-child td { border-bottom: none; }
 .ttyre {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.35em; height: 1.35em;
-  border: 1.5px solid var(--ttyre-border); border-radius: 999px; padding: 0 5px;
-  font-size: 11px; line-height: 1; color: var(--text); font-weight: 800;
+  border: 1.5px solid var(--ttyre-border); border-radius: 999px; padding: 0.08em 5px 0;
+  font-size: 11px; line-height: 1; color: var(--text); font-weight: 600;
   letter-spacing: 0; text-transform: uppercase;
   font-family: var(--mono);
   background: var(--ttyre-bg);
@@ -1220,7 +1220,7 @@ table.timing td.col-tyre .ttyre {
   min-width: 1.65em;
   max-width: 1.65em;
   height: 1.15em;
-  padding: 0;
+  padding: 0.08em 0 0;
   box-sizing: border-box;
   vertical-align: middle;
 }

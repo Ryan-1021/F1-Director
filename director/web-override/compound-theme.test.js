@@ -49,6 +49,13 @@ assert(!/html\[data-theme="day"\] \.ttyre\.comp-S/.test(styleSrc),
 assert(!/html\[data-theme="day"\] \.ttyre\.comp-M/.test(styleSrc),
   'day MEDIUM is not restyled');
 
+var ttyreBase = styleSrc.match(/^\.ttyre\s*\{[^}]+\}/m);
+assert(!!ttyreBase, '.ttyre base rule exists');
+assert(ttyreBase && /font-weight:\s*600/.test(ttyreBase[0]),
+  '.ttyre uses font-weight 600');
+assert(ttyreBase && !/font-weight:\s*800/.test(ttyreBase[0]),
+  '.ttyre does not use faux-bold 800');
+
 if (failed) {
   console.error(failed + ' failed');
   process.exit(1);
