@@ -3,7 +3,8 @@
  *
  * 练习 / 排位：用本圈 S1–S3 与迷你赛段得到圈进度。进度对齐赛段成绩条上
  * 已经点亮的格子（非 0 都算到达），不拿上一圈残留的赛段时间把车拉回起点。
- * 正赛 / 冲刺赛：领先者仍用赛段；其余车用相对领先者的时间差 ÷ 参考圈速。
+ * 正赛 / 冲刺赛：各车以本车迷你赛段为窗（与练习相同）；跟车可用与前车间隔
+ * 在时间差上精修，再夹进本格上下限。领先者与被套圈仍只看本车赛段。
  * 被套圈（"1 LAP"）不用时间差，改回各车自己的赛段。
  * 两次计时之间按参考圈速外推。测量 cap 沿圈只向前收（棘轮），迷你赛段
  * 闪烁不会把上限拉到已画位置后面。新采样只比画面略靠后时（差距抖动、
@@ -1093,6 +1094,49 @@
     return { kind: 'none' };
   }
 
+  function parseInterval(str) {
+    if (str == null) return { kind: 'none' };
+    var s = String(str).trim();
+    if (!s || s === '—' || s === '-' || s === '–') return { kind: 'none' };
+    var u = s.toUpperCase().replace(/\s+/g, ' ');
+    if (u === 'LEADER' || u === 'INTERVAL') return { kind: 'none' };
+    s = s.replace(/^\+/, '');
+    var m = /^(\d+):(\d+(?:\.\d+)?)$/.exec(s);
+    if (m) return { kind: 'time', seconds: (+m[1]) * 60 + (+m[2]) };
+    var n = Number(s);
+    if (isFinite(n) && n >= 0) return { kind: 'time', seconds: n };
+    return { kind: 'none' };
+  }
+
+  /** 相对前车的间隔（秒）。优先 interval 列，否则两车 gap 之差。 */
+  function intervalToAheadSeconds(car, aheadCar, lapSeconds) {
+    var iv = parseInterval(car && car.interval);
+    if (iv.kind === 'time' && iv.seconds >= 0) return iv.seconds;
+    if (!aheadCar) return NaN;
+    var gSelf = parseGap(car.gap);
+    var gAhead = parseGap(aheadCar.gap);
+    if (gSelf.kind === 'time' && gAhead.kind === 'time') {
+      var d = gSelf.seconds - gAhead.seconds;
+      if (d >= 0 && d < lapSeconds * 2) return d;
+    }
+    return NaN;
+  }
+
+  /** 把进度夹在本车赛段窗 [floor, cap] 内（沿圈向前比较）。 */
+  function clampSectorWindow(frac, floor, cap) {
+    if (frac == null || !isFinite(frac)) frac = floor != null && isFinite(floor) ? floor : 0;
+    frac = wrap01(frac);
+    if (floor != null && isFinite(floor)) {
+      floor = wrap01(floor);
+      if (wrapDelta(frac - floor) < -1e-9) frac = floor;
+    }
+    if (cap != null && isFinite(cap)) {
+      cap = wrap01(cap);
+      if (wrapDelta(cap - frac) < -1e-9) frac = cap;
+    }
+    return frac;
+  }
+
   function sessionUsesTimeGaps(name) {
     var s = String(name || '').toLowerCase();
     if (!s) return false;
@@ -1276,38 +1320,23 @@
     return false;
   }
 
-  function staleGapTicks(prevPlanCar, prog, leader, leaderProg, prevByNum, leaderNum, pace) {
-    if (!prevPlanCar || !prevPlanCar.timing) return 0;
-    var prevT = prevPlanCar.timing;
-    if (!(prevT.confident || prevT.exact)) return 0;
-    if (timingAdvanced(prevT, prog)) return 0;
-    if (!fieldStillRacing(leader, leaderProg, prevByNum, leaderNum, pace)) return 0;
-    return (prevPlanCar.staleTicks | 0) + 1;
-  }
-
   /**
-   * 正赛时间差仍贴在画面上，但本车赛段/圈数不再跟 FIELD。
-   * 领头本帧刚亮新格、跟车迷你赛段略晚数十～数百 ms 是常态：不当成 stuck。
-   * 连续多拍赛段不动且 FIELD 仍在推进才冻；停车 / 2052 / 被套圈仍立即冻。
+   * 正赛跟车：仅真停车 / 2052、被套圈停滞、或已有真停 hold 时钉住。
+   * 赛段略晚于 FIELD 不再 hard-freeze。
    */
-  function shouldFreezeStaleGap(c, prog, prevPlanCar, leader, leaderProg, prevByNum, leaderNum, raceGaps, pace, pit, hide, isLeader, gap, staleTicks) {
+  function shouldHoldRaceFollower(c, prog, prevPlanCar, leader, prevByNum, leaderNum, raceGaps, pace, pit, hide, isLeader, gap) {
     if (!raceGaps || !(pace > 0) || pit || hide || isLeader) return false;
     if (gap.kind !== 'time') return false;
-    if (!fieldStillRacing(leader, leaderProg, prevByNum, leaderNum, pace)) return false;
-    if (!prevPlanCar || !prevPlanCar.timing) return false;
-    var prevT = prevPlanCar.timing;
-    if (!(prevT.confident || prevT.exact)) return false;
-    if (timingAdvanced(prevT, prog)) return false;
     var leaderPrevCar = prevByNum[leaderNum];
     var leaderLaps = carLapCount(leader);
     var leaderPrevLaps = leaderPrevCar && leaderPrevCar.laps;
     var carLaps = carLapCount(c);
-    var carPrevLaps = prevPlanCar.laps;
+    var carPrevLaps = prevPlanCar && prevPlanCar.laps;
     if (leaderLaps != null && leaderPrevLaps != null && carLaps != null && carPrevLaps != null &&
         leaderLaps > leaderPrevLaps && carLaps <= carPrevLaps) return true;
     if (carStoppedOnTrack(c)) return true;
-    if (prevPlanCar.hold && prevPlanCar.mode === 'hold') return true;
-    return (staleTicks | 0) >= 2;
+    if (prevPlanCar && prevPlanCar.hold && prevPlanCar.mode === 'hold' && prevPlanCar.holdStopped) return true;
+    return false;
   }
 
   function findLeader(cars) {
@@ -1365,14 +1394,10 @@
       var isLeader = !!(leader && carNumber(c) === leaderNum);
       var measured = progressFromTiming(c, sectorEnds);
       var prog = ratchetLapProgress(prevByNum[num] && prevByNum[num].timing, measured, pit || hold || !!measured.freshLap);
-      var prevPlanCarForTick = prevByNum[num];
-      var staleTicks = (!hold && fieldRacing && raceGaps && !isLeader)
-        ? staleGapTicks(prevPlanCarForTick, prog, leader, leaderProg, prevByNum, leaderNum, pace)
-        : 0;
       if (!hold && fieldRacing) {
-        hold = shouldFreezeStaleGap(
-          c, prog, prevByNum[num], leader, leaderProg, prevByNum, leaderNum,
-          raceGaps, pace, pit, hide, isLeader, gap, staleTicks
+        hold = shouldHoldRaceFollower(
+          c, prog, prevByNum[num], leader, prevByNum, leaderNum,
+          raceGaps, pace, pit, hide, isLeader, gap
         );
       }
       if (shouldHideStoppedOnGreen(
@@ -1410,19 +1435,9 @@
         cap = wrap01(frac + 0.015);
         exact = false;
         mode = 'grid';
-      } else if (raceGaps && !isLeader && gap.kind === 'time' && leaderProg) {
-        var base = leaderProg.confident || leaderProg.exact ? leaderProg.frac : 0.5;
-        var leadCap = (leaderProg.confident || leaderProg.exact) ? leaderProg.cap : null;
-        if (!leaderProg.confident && !leaderProg.exact) {
-          base = 0.5;
-          leadCap = null;
-          mode = 'gap-clock';
-        } else {
-          mode = 'gap';
-        }
-        frac = wrap01(base - gap.seconds / lapSeconds);
-        cap = leadCap == null ? null : wrap01(leadCap - gap.seconds / lapSeconds);
-        exact = true;
+      } else if (raceGaps && !isLeader && gap.kind === 'time') {
+        mode = prog.exact ? 'sector' : 'floor';
+        exact = prog.exact;
       } else if (raceGaps && isLeader && !prog.confident && !prog.exact) {
         frac = 0.5;
         cap = null;
@@ -1455,7 +1470,6 @@
         outlap: outlap && !pit,
         hold: hold,
         holdStopped: hold && carStoppedOnTrack(c),
-        staleTicks: staleTicks,
         hide: hide,
         mode: mode,
         laps: carLapCount(c),
@@ -1465,6 +1479,59 @@
         doneSegs: ownStrip ? prog.doneSegs : undefined,
         timing: cloneTiming(prog)
       });
+    }
+    if (raceGaps && planned.length > 1) {
+      var srcByNum = {};
+      for (var si = 0; si < list.length; si++) {
+        var sc = list[si];
+        if (sc) srcByNum[carNumber(sc)] = sc;
+      }
+      var order = planned.slice().sort(function (a, b) {
+        var pa = parseInt(a.position, 10);
+        var pb = parseInt(b.position, 10);
+        if (isNaN(pa) || pa < 1) pa = 9999;
+        if (isNaN(pb) || pb < 1) pb = 9999;
+        return pa - pb;
+      });
+      var refinedFrac = {};
+      var prevPlanned = null;
+      var oi;
+      for (oi = 0; oi < order.length; oi++) {
+        var oc = order[oi];
+        if (!oc || oc.hide || oc.pit || oc.hold) {
+          refinedFrac[oc.number] = oc.frac;
+          prevPlanned = oc;
+          continue;
+        }
+        var og = parseGap(srcByNum[oc.number] && srcByNum[oc.number].gap);
+        if (og.kind === 'laps' || og.kind === 'leader') {
+          refinedFrac[oc.number] = oc.frac;
+          prevPlanned = oc;
+          continue;
+        }
+        if (og.kind !== 'time') {
+          refinedFrac[oc.number] = oc.frac;
+          prevPlanned = oc;
+          continue;
+        }
+        var winFloor = oc.frac;
+        var winCap = oc.cap;
+        var posFrac = winFloor;
+        var aheadFrac = prevPlanned ? (refinedFrac[prevPlanned.number] != null ? refinedFrac[prevPlanned.number] : prevPlanned.frac) : null;
+        if (aheadFrac != null && isFinite(aheadFrac)) {
+          var ivSec = intervalToAheadSeconds(srcByNum[oc.number], srcByNum[prevPlanned.number], lapSeconds);
+          if (isFinite(ivSec) && ivSec >= 0) {
+            posFrac = wrap01(aheadFrac - ivSec / lapSeconds);
+          }
+        }
+        refinedFrac[oc.number] = clampSectorWindow(posFrac, winFloor, winCap);
+        prevPlanned = oc;
+      }
+      for (var ri = 0; ri < planned.length; ri++) {
+        if (refinedFrac[planned[ri].number] != null) {
+          planned[ri].frac = refinedFrac[planned[ri].number];
+        }
+      }
     }
     return {
       lapSeconds: lapSeconds,
