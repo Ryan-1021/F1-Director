@@ -57,12 +57,12 @@ assert(RS.stripeClassForIndex(0) === true, 'P1 stripe');
 assert(RS.stripeClassForIndex(1) === false, 'P2 no stripe');
 assert(RS.stripeClassForIndex(2) === true, 'P3 stripe');
 
-assert(RS.DURATION_MS === 1000, 'duration is 1s');
+assert(RS.DURATION_MS === 2000, 'duration is 2s');
 (function assertCssDurationMatches() {
   var fs = require('fs');
   var path = require('path');
   var css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
-  assert(/--rank-swap-ms:\s*1000ms/.test(css), 'CSS --rank-swap-ms is 1000ms');
+  assert(/--rank-swap-ms:\s*2000ms/.test(css), 'CSS --rank-swap-ms is 2000ms');
   assert(/--rank-swap-up:\s*var\(--sec-mini-green\)/.test(css),
     'CSS --rank-swap-up uses sec-mini-green');
   assert(/--rank-swap-down:\s*#ff5a5a/.test(css), 'CSS --rank-swap-down is #ff5a5a');
@@ -87,8 +87,8 @@ assert(RS.DURATION_MS === 1000, 'duration is 1s');
   var row = fakeRow('1', 40);
   var result = RS.playFlip([row], { '1': { top: 16, height: 24, index: 0 } });
   assert(result.animated === true, 'playFlip animates when invert dy is large');
-  assert(row.style.transition === 'transform 1000ms ease',
-    'playFlip writes 1000ms ease, got ' + row.style.transition);
+  assert(row.style.transition === 'transform 2000ms ease',
+    'playFlip writes 2000ms ease, got ' + row.style.transition);
 })();
 
 (function testSkipBoardEmptyRow() {
