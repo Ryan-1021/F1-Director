@@ -364,13 +364,13 @@ function Update-DirectorAppTracking {
     }
     if (-not $script:DirectorAppBrowserPid) { return }
 
-    $pid = [int]$script:DirectorAppBrowserPid
+    $appPid = [int]$script:DirectorAppBrowserPid
     $bound = $false
     if ($script:DirectorAppWindowHwnd -ne [IntPtr]::Zero) {
         try { $bound = [DirectorAppWindow]::IsWindow($script:DirectorAppWindowHwnd) } catch {}
     }
     try {
-        $onPid = [DirectorAppWindow]::FindTopLevelWindowForPid($pid)
+        $onPid = [DirectorAppWindow]::FindTopLevelWindowForPid($appPid)
         if ($onPid -ne [IntPtr]::Zero) {
             Set-DirectorAppWindowHwnd -Hwnd $onPid
             return
