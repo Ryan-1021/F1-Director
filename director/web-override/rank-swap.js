@@ -16,7 +16,7 @@
   'use strict';
 
   // Keep in sync with --rank-swap-ms / --rank-swap-ease in style.css.
-  var DURATION_MS = 1000;
+  var DURATION_MS = 2000;
   var EASE = 'ease';
   var MIN_DY = 0.5;
 
