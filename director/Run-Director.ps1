@@ -72,6 +72,9 @@ function Stop-Port8720ListenerLeftovers {
     } catch {}
 }
 
+# Set by Stop-F1Director -FastLeftoversWhenClean only (never written to success stream).
+$script:DirectorStopUsedFastLeftovers = $false
+
 function Stop-F1Director {
     param(
         # Everyday close: after Stop-TrackedJava, skip slow leftover sweeps when
@@ -79,13 +82,15 @@ function Stop-F1Director {
         [switch]$FastLeftoversWhenClean
     )
     $ErrorActionPreference = 'SilentlyContinue'
+    $script:DirectorStopUsedFastLeftovers = $false
     # Our child, if this session started one. HasExited is checked first so a
     # reused PID is not killed. Closing this console also delivers CTRL_CLOSE
     # to Java because it shares the console.
     Stop-TrackedJava
     if ($FastLeftoversWhenClean) {
         if ((Test-DirectorTrackedJavaExited) -and (Test-DirectorPort8720Free)) {
-            return $true
+            $script:DirectorStopUsedFastLeftovers = $true
+            return
         }
     }
     Get-CimInstance Win32_Process |
@@ -101,7 +106,6 @@ function Stop-F1Director {
     & taskkill.exe /FI "WINDOWTITLE eq F1-Director-Server*" /T /F 2>$null | Out-Null
     & taskkill.exe /FI "WINDOWTITLE eq F1-RaceControl-Server*" /T /F 2>$null | Out-Null
     Stop-Port8720ListenerLeftovers
-    return $false
 }
 
 function Test-Health {
@@ -649,8 +653,8 @@ if ($stopReason -eq 'goodbye') {
 } else {
     Write-Host 'Stopping Director server...'
 }
-$quickStop = Stop-F1Director -FastLeftoversWhenClean
-if (-not $quickStop) {
+Stop-F1Director -FastLeftoversWhenClean
+if (-not $script:DirectorStopUsedFastLeftovers) {
     Start-Sleep -Milliseconds 150
 }
 Write-JavaLogs

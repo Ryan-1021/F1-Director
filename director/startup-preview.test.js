@@ -97,9 +97,13 @@ assert(portLeftoverFn.indexOf('Test-DirectorPort8720Free') !== -1,
   'port leftover kill checks listeners before Get-NetTCPConnection');
 assert(/if \(Test-DirectorPort8720Free\) \{ return \}/.test(portLeftoverFn),
   'port leftover kill skips Get-NetTCPConnection when 8720 is free');
+assert(ps1.indexOf('$script:DirectorStopUsedFastLeftovers') !== -1,
+  'fast leftover stop uses script-scoped flag (no success-stream return)');
+assert(stopFn.indexOf('return $false') === -1 && stopFn.indexOf('return $true') === -1,
+  'Stop-F1Director does not return booleans to the success stream');
 assert(/Stop-F1Director -FastLeftoversWhenClean/.test(ps1),
   'run loop stop uses fast leftover mode');
-assert(/if \(-not \$quickStop\) \{[\s\S]*Start-Sleep -Milliseconds 150/.test(ps1),
+assert(/if \(-not \$script:DirectorStopUsedFastLeftovers\) \{[\s\S]*Start-Sleep -Milliseconds 150/.test(ps1),
   '150ms post-stop sleep skipped on fast everyday close');
 
 if (failed) {
