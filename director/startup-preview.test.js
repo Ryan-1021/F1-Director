@@ -106,6 +106,82 @@ assert(/Stop-F1Director -FastLeftoversWhenClean/.test(ps1),
 assert(/if \(-not \$script:DirectorStopUsedFastLeftovers\) \{[\s\S]*Start-Sleep -Milliseconds 150/.test(ps1),
   '150ms post-stop sleep skipped on fast everyday close');
 
+var byeGrace = ps1.match(/\$GoodbyeGraceSec = (\d+)/);
+assert(byeGrace && Number(byeGrace[1]) === 3, 'GoodbyeGraceSec stays 3');
+assert(ps1.indexOf('function Test-DirectorAppUiGoneReadyToStop') !== -1,
+  'tracks app window/pid for fast everyday close');
+assert(ps1.indexOf('function Update-DirectorAppTracking') !== -1,
+  'resolves --app hwnd and pid after ready');
+assert(ps1.indexOf('$PendingGoodbyeLoopSleepMs = 50') !== -1,
+  'tighter poll interval while goodbye is pending');
+assert(ps1.indexOf('$AppWindowGoneCushionMs = 150') !== -1,
+  'cushion before hwnd/pid gone counts as real close');
+assert(/if \(\$hb\.Ok -and \$hb\.PendingStopUtc\) \{[\s\S]*\$loopSleepMs = \$PendingGoodbyeLoopSleepMs/.test(ps1),
+  'main loop tightens sleep during pending goodbye');
+assert(ps1.indexOf('DirectorAppWindow') !== -1,
+  'user32 DirectorAppWindow helper for hwnd checks');
+assert(ps1.indexOf('--app=*director.html*') !== -1,
+  'app browser pid matched by director.html --app command line');
+
+function appUiAlive(tracked, hwndOk, pidOk, hwndTracked, pidTracked) {
+  if (!tracked) return true;
+  var haveSignal = false;
+  var hOk = true;
+  var pOk = true;
+  if (hwndTracked) {
+    haveSignal = true;
+    hOk = hwndOk;
+  }
+  if (pidTracked) {
+    haveSignal = true;
+    pOk = pidOk;
+  }
+  if (!haveSignal) return true;
+  return hOk && pOk;
+}
+
+function appUiGoneReady(state, cushionMs) {
+  if (!state.tracked) return false;
+  if (appUiAlive(state.tracked, state.hwndOk, state.pidOk, state.hwndTracked, state.pidTracked)) {
+    state.goneSince = null;
+    return false;
+  }
+  if (state.goneSince == null) {
+    state.goneSince = 0;
+    return false;
+  }
+  return (state.nowMs - state.goneSince) >= cushionMs;
+}
+
+var cushion = 150;
+var realClose = {
+  tracked: true, hwndTracked: true, pidTracked: true,
+  hwndOk: false, pidOk: false, goneSince: null, nowMs: 0
+};
+realClose.nowMs = 149;
+assert(appUiGoneReady(realClose, cushion) === false, 'hwnd/pid gone waits for cushion');
+realClose.nowMs = 150;
+assert(appUiGoneReady(realClose, cushion) === true, 'hwnd/pid gone skips remaining goodbye grace');
+
+var f5Alive = {
+  tracked: true, hwndTracked: true, pidTracked: true,
+  hwndOk: true, pidOk: true, goneSince: null, nowMs: 0
+};
+assert(appUiGoneReady(f5Alive, cushion) === false, 'F5 keeps hwnd+pid alive under full grace');
+
+var byePending = { pendingSince: 1000, nowMs: 2500, graceSec: 3, uiGone: false };
+function pendingGoodbyeStop(p) {
+  if ((p.nowMs - p.pendingSince) / 1000 >= p.graceSec) return 'full-grace';
+  if (p.uiGone) return 'fast-ui';
+  return null;
+}
+assert(pendingGoodbyeStop(byePending) === null, 'goodbye keeps 3s grace while ui alive');
+byePending.uiGone = true;
+assert(pendingGoodbyeStop(byePending) === 'fast-ui', 'goodbye ends early when ui gone');
+byePending.uiGone = false;
+byePending.nowMs = 4000;
+assert(pendingGoodbyeStop(byePending) === 'full-grace', 'goodbye still honors 3s when ui alive');
+
 if (failed) {
   console.error(failed + ' failed');
   process.exit(1);
