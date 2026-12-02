@@ -26,7 +26,7 @@
     --r-sm: 6px;
     --shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
     --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
-    --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font: "Arial", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     --topbar-bg: linear-gradient(180deg, #0f141c 0%, #0a0e14 100%);
     --input-bg: rgba(0, 0, 0, 0.35);
     --btn-bg: rgba(255, 255, 255, 0.04);
