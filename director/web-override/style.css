@@ -22,8 +22,8 @@
   --warn: #f0b429;
   --r: 10px;
   --r-sm: 6px;
-  --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --mono: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font: "Arial", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "Arial", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --m-head-bg: linear-gradient(180deg, #0f141c 0%, #0a0e14 100%);
   --b-head-bg: linear-gradient(180deg, #121820, #0d1218);
   --ring-bg: radial-gradient(ellipse at center, #121820 0%, #080b10 70%);

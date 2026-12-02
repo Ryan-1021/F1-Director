@@ -48,9 +48,9 @@ assert(sources.html.indexOf('director-app.js') !== -1, 'director.html loads dire
 assert(sources.html.indexOf('<style>') === -1, 'director.html has no inline style block');
 assert(css.indexOf('Noto') === -1, 'style.css has no Noto references');
 
-var stack = '--font: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+var stack = '--font: "Arial", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 assert(css.indexOf(stack) !== -1, 'style.css first-paint stack is system UI');
-assert(director.indexOf('"Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif') !== -1,
+assert(director.indexOf('"Arial", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif') !== -1,
   'director shell uses same system stack');
 
 if (failed) {
