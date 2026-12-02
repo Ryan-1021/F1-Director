@@ -45,7 +45,7 @@
 相对 **v0.2.14**（**v0.2.15** Release）：
 
 - 增量 Publish-Web：仅拷贝内容有变的 UI；`director.html` 标题盖章后以源旁 hash 判断，源未变则不重复拷；源目录已不存在、曾发布过的 web 残留会清理（如已退役的 `fonts-boot.js`），未改动的 `circuits/` 等跳过
-- 字体只用系统 UI（Segoe UI / 微软雅黑），首屏不再拉 Google Fonts / Noto
+- 字体只用系统 UI（拉丁与数字 Arial，中文回退微软雅黑；macOS 栈中含 PingFang SC），首屏不再拉 Google Fonts / Noto
 - 冷启动看板 iframe 错峰挂载（成绩榜先、其余约 72ms）；切换布局预设或加看板仍即时挂载，直播/赛道图保活不变
 - 启动：`:8720` 已空闲则跳过残留清理；Java 一起动即开导播台窗（不等 `/api/health`）；绑定失败重试一次且不再开第二窗；`Start.cmd` / 便携 JRE 路径补 JVM 启动参数
 - 看板数据延迟为 0 时不再保留约 3 分钟缓冲；公告行就地更新、不顶滚列表
