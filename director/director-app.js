@@ -644,7 +644,11 @@
         flagEl.setAttribute('aria-hidden', 'true');
       }
     }
-    if (sessEl) sessEl.textContent = session || (status || '—');
+    if (sessEl) {
+      var sessLabel =
+        session && status ? session + ' · ' + status : session || status || '—';
+      sessEl.textContent = sessLabel;
+    }
     if (lapsEl) {
       if (lap != null || total != null) {
         lapsEl.textContent = 'L ' + (lap != null ? lap : 0) + '/' + (total != null ? total : 0);
