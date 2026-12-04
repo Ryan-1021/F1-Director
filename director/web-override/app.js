@@ -4335,16 +4335,23 @@
   // 主界面：顶部旗语栏 + 左侧圆环 + 右侧 6 屏
   // ---------------------------------------------------------------
 
+  function formatMainSub(r) {
+    r = r || {};
+    var sessionPart = (r.session && r.status)
+      ? (r.session + ' ' + r.status)
+      : (r.session || r.status || '');
+    var line = sessionPart
+      + ' · 第 ' + (r.lap || 0) + '/' + (r.totalLaps || 0) + ' 圈';
+    if (r.remaining) line += ' · 剩 ' + r.remaining;
+    return line;
+  }
+
   function refreshMainDesktop(root) {
     var r = (state && state.race) || {};
     var title = root.querySelector('.m-title');
     if (title) title.textContent = (r.meeting || 'F1 Director');
     var sub = root.querySelector('.m-sub');
-    if (sub) {
-      sub.textContent = (r.session || '') + ' · ' + (r.status || '')
-        + ' · 第 ' + (r.lap || 0) + '/' + (r.totalLaps || 0) + ' 圈'
-        + (r.remaining ? ' · 剩 ' + r.remaining : '');
-    }
+    if (sub) sub.textContent = formatMainSub(r);
     var status = root.querySelector('.m-status');
     if (status) {
       var dot = status.querySelector('.dot');
@@ -4428,10 +4435,7 @@
     var brand = el('div', 'm-brand');
     var r = (state && state.race) || {};
     brand.appendChild(el('div', 'm-title', (r.meeting || 'F1 Director')));
-    brand.appendChild(el('div', 'm-sub',
-      (r.session || '') + ' · ' + (r.status || '')
-      + ' · 第 ' + (r.lap || 0) + '/' + (r.totalLaps || 0) + ' 圈'
-      + (r.remaining ? ' · 剩 ' + r.remaining : '')));
+    brand.appendChild(el('div', 'm-sub', formatMainSub(r)));
     head.appendChild(brand);
 
     var right = el('div', 'm-status');
