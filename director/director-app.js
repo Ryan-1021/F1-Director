@@ -671,11 +671,8 @@
     var tip = [];
     if (meeting) tip.push(meeting);
     if (r.circuit) tip.push(r.circuit);
-    if (session) tip.push(session);
-    if (status) tip.push(status);
-    if (remaining) tip.push('剩 ' + remaining);
-    if (lap != null || total != null) tip.push('第 ' + (lap || 0) + '/' + (total || 0) + ' 圈');
-    strip.title = tip.length ? tip.join(' · ') : '场次状态（来自 Director）';
+    var stripTitle = tip.length ? tip.join(' · ') : '场次状态（来自 Director）';
+    if (strip.title !== stripTitle) strip.title = stripTitle;
   }
 
   function pushStateToAll() {

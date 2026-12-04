@@ -56,7 +56,7 @@ function makeDom() {
   var el = {
     id: id,
     textContent: '',
-    title: '',
+    _title: '',
     hidden: false,
     alt: '',
     src: null,
@@ -67,7 +67,12 @@ function makeDom() {
     },
     getAttribute: function () { return null; },
     setAttribute: function () {},
-    removeAttribute: function () {}
+    removeAttribute: function () {},
+    get title() { return el._title; },
+    set title(v) {
+      if (id === 'sessionStrip') el._titleAssignCount = (el._titleAssignCount || 0) + 1;
+      el._title = v;
+    }
   };
     return el;
   }
@@ -82,7 +87,7 @@ function makeDom() {
   };
 }
 
-function runStrip(race) {
+function runStrip(race, opts) {
   var dom = makeDom();
   var ctx = {
     document: dom.document,
@@ -91,18 +96,71 @@ function runStrip(race) {
     flagImgUrl: function () { return ''; }
   };
   vm.createContext(ctx);
-  vm.runInContext(fn + '\nupdateSessionStrip();', ctx);
-  return dom.nodes.ssSession ? dom.nodes.ssSession.textContent : '';
+  var calls = opts && opts.twice ? '\nupdateSessionStrip();\nupdateSessionStrip();' : '\nupdateSessionStrip();';
+  vm.runInContext(fn + calls, ctx);
+  var strip = dom.nodes.sessionStrip;
+  return {
+    sessionLabel: dom.nodes.ssSession ? dom.nodes.ssSession.textContent : '',
+    stripTitle: strip ? strip.title : '',
+    stripTitleAssignCount: strip ? strip._titleAssignCount || 0 : 0
+  };
 }
 
-assert(runStrip({ session: 'Race', status: 'Finalised' }) === 'Race · Finalised',
+assert(runStrip({ session: 'Race', status: 'Finalised' }).sessionLabel === 'Race · Finalised',
   'both session and status');
-assert(runStrip({ session: 'Qualifying', status: '' }) === 'Qualifying',
+assert(runStrip({ session: 'Qualifying', status: '' }).sessionLabel === 'Qualifying',
   'session only');
-assert(runStrip({ session: '', status: 'Started' }) === 'Started',
+assert(runStrip({ session: '', status: 'Started' }).sessionLabel === 'Started',
   'status only');
-assert(runStrip({ session: '', status: '' }) === '—',
+assert(runStrip({ session: '', status: '' }).sessionLabel === '—',
   'neither uses placeholder');
+
+assert(
+  fn.indexOf("'剩 ' + remaining") < 0,
+  'strip title builder does not include remaining clock'
+);
+
+var abu = runStrip({
+  meeting: 'Abu Dhabi Grand Prix',
+  circuit: 'Yas Marina Circuit',
+  session: 'Practice 2',
+  status: 'Started',
+  remaining: '00:47:05',
+  lap: 0,
+  totalLaps: 0
+});
+assert(
+  abu.stripTitle === 'Abu Dhabi Grand Prix · Yas Marina Circuit',
+  'strip title is meeting and circuit only'
+);
+assert(abu.stripTitle.indexOf('剩') < 0, 'strip title has no remaining prefix');
+assert(abu.stripTitle.indexOf('Practice 2') < 0, 'strip title has no session');
+assert(
+  runStrip({ meeting: 'Monaco Grand Prix' }).stripTitle === 'Monaco Grand Prix',
+  'strip title meeting only'
+);
+assert(
+  runStrip({ circuit: 'Circuit de Monaco' }).stripTitle === 'Circuit de Monaco',
+  'strip title circuit only'
+);
+assert(
+  runStrip({}).stripTitle === '场次状态（来自 Director）',
+  'strip title fallback when meeting and circuit empty'
+);
+
+var tickGuard = runStrip(
+  {
+    meeting: 'Abu Dhabi Grand Prix',
+    circuit: 'Yas Marina Circuit',
+    session: 'Practice 2',
+    status: 'Started',
+    remaining: '00:47:05',
+    lap: 0,
+    totalLaps: 0
+  },
+  { twice: true }
+);
+assert(tickGuard.stripTitleAssignCount === 1, 'unchanged strip title is not reassigned on second tick');
 
 if (failed) {
   console.error(failed + ' failed');
