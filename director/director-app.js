@@ -3644,7 +3644,8 @@
         var msg = 'Director：已连接 :8720';
         msg += feedOk ? ' · 数据源在线' : ' · 等待赛会数据';
         if (h && h.clients != null) msg += ' · 推送 ' + h.clients;
-        statusEl.textContent = msg;
+        statusEl.textContent = '已连接';
+        statusEl.title = msg;
         statusEl.className = 'status ok';
         if (!feedEs || feedEs.readyState === 2) connectFeed();
         // Treat an open EventSource as connected even when no state events.
@@ -3665,15 +3666,18 @@
           ? '（请用 Start.cmd 打开，不要双击 html）'
           : '（请先运行 Start.cmd）';
         if (healthFailStreak >= HEALTH_FAIL_LIMIT) {
-          statusEl.textContent = 'Director：未连接' + originHint;
+          statusEl.textContent = '连接中';
+          statusEl.title = 'Director：未连接' + originHint;
           statusEl.className = 'status bad';
           setBoardFeedOk(false);
         } else if (!healthEverOk) {
-          statusEl.textContent = 'Director：正在连接服务…';
+          statusEl.textContent = '连接中';
+          statusEl.title = 'Director：正在连接服务…';
           statusEl.className = 'status';
         } else {
           // Soft warning — keep last OK label/dots until streak confirms drop.
-          statusEl.textContent = 'Director：连接不稳定，重试中… (' +
+          statusEl.textContent = '连接中';
+          statusEl.title = 'Director：连接不稳定，重试中… (' +
             healthFailStreak + '/' + HEALTH_FAIL_LIMIT + ')';
           statusEl.className = 'status';
         }
@@ -3978,7 +3982,8 @@
   });
 
   if (statusEl) {
-    statusEl.textContent = 'Director：正在连接服务…';
+    statusEl.textContent = '连接中';
+    statusEl.title = 'Director：正在连接服务…';
     statusEl.className = 'status';
   }
   connectFeed();
