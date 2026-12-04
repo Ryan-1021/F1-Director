@@ -142,7 +142,7 @@
   .session-strip {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 0;
     min-width: 0;
     max-width: min(440px, 38vw);
     flex: 0 1 auto;
@@ -167,7 +167,7 @@
     height: 16px;
     width: auto;
     max-width: 24px;
-    margin-left: 2px;
+    margin-left: 6px;
     border-radius: 2px;
     object-fit: cover;
     vertical-align: middle;
@@ -180,25 +180,41 @@
     flex-shrink: 0;
   }
   .session-strip .ss-sep {
-    color: var(--muted2);
-    opacity: 0.55;
     flex-shrink: 0;
+    width: 1px;
+    height: 12px;
+    margin: 0 8px;
+    background: var(--border-hi);
+    opacity: 0.85;
   }
-  .session-strip .ss-chip {
+  .session-strip .ss-laps,
+  .session-strip .ss-clock {
+    display: inline-flex;
+    align-items: center;
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
     color: var(--text);
     font-weight: 550;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--btn-bg);
-    border: 1px solid var(--border);
+    padding: 0;
+    margin-left: 8px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
     font-size: 11px;
     letter-spacing: 0.01em;
   }
-  .session-strip .ss-chip.clock {
-    color: var(--text);
+  .session-strip .ss-laps::before,
+  .session-strip .ss-clock::before {
+    content: '';
+    flex-shrink: 0;
+    width: 1px;
+    height: 12px;
+    margin-right: 8px;
+    background: var(--border-hi);
+    opacity: 0.85;
+  }
+  .session-strip .ss-clock {
     font-weight: 600;
   }
   .session-strip.empty .ss-meeting,
@@ -305,35 +321,25 @@
     .weather-strip .ws-chip[data-ws="pressure"] { display: none; }
   }
 
-  /* compact track/flag status chip beside weather */
+  /* compact track/flag status strip beside weather */
   .track-strip {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    gap: 6px;
     flex: 0 0 auto;
     min-width: 0;
-    padding: 3px 4px;
+    max-width: 160px;
+    padding: 3px 10px 3px 8px;
     border-radius: 999px;
     background: var(--status-bg);
     border: 1px solid var(--border);
     white-space: nowrap;
-  }
-  .track-strip .ts-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 160px;
-    padding: 3px 10px 3px 8px;
-    border-radius: 999px;
-    border: 1px solid transparent;
     font-size: 11px;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: 0.02em;
     color: var(--text);
-    background: var(--btn-bg);
-    border-color: var(--border);
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .track-strip .ts-dot {
     flex-shrink: 0;
@@ -348,7 +354,7 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
-  .track-strip.empty .ts-chip {
+  .track-strip.empty .ts-label {
     color: var(--muted2);
     font-weight: 500;
   }
@@ -356,16 +362,12 @@
     background: var(--muted2);
     opacity: 0.55;
   }
-  .track-strip.filled .ts-chip {
-    /* fill color set inline from state.track */
-    border-color: rgba(0,0,0,0.18);
-  }
   .track-strip.filled .ts-dot {
     background: rgba(255,255,255,0.92);
     box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
   }
   @media (max-width: 980px) {
-    .track-strip .ts-chip { max-width: 110px; }
+    .track-strip { max-width: 110px; }
   }
 
   /* LIVE panel: URL + load/clear + board-data delay on ONE compact row.

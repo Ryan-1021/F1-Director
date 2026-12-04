@@ -595,10 +595,9 @@
 
   function updateTrackStrip() {
     var strip = document.getElementById('trackStrip');
-    var chip = document.getElementById('tsChip');
     var labelEl = document.getElementById('tsLabel');
     var dot = document.getElementById('tsDot');
-    if (!strip || !chip || !labelEl) return;
+    if (!strip || !labelEl) return;
     var t = (latestState && latestState.track) || null;
     var label = t && t.label ? String(t.label).trim() : '';
     var detail = t && t.detail ? String(t.detail).trim() : '';
@@ -610,9 +609,9 @@
     var bg = has ? trackArgb(t.color) : '';
     var fg = has ? trackArgb(t.textColor) : '';
     if (has && bg) {
-      chip.style.background = bg;
-      chip.style.color = fg || '#fff';
-      chip.style.borderColor = 'rgba(0,0,0,0.18)';
+      strip.style.background = bg;
+      strip.style.color = fg || '#fff';
+      strip.style.borderColor = 'rgba(0,0,0,0.18)';
       if (dot) {
         // keep a light marker on saturated fills; for near-white fills use dark
         var n = Number(t.color) >>> 0;
@@ -621,9 +620,9 @@
         dot.style.background = lum > 0.72 ? 'rgba(20,24,30,0.85)' : 'rgba(255,255,255,0.92)';
       }
     } else {
-      chip.style.background = '';
-      chip.style.color = '';
-      chip.style.borderColor = '';
+      strip.style.background = '';
+      strip.style.color = '';
+      strip.style.borderColor = '';
       if (dot) dot.style.background = '';
     }
     var tip = [];
@@ -674,7 +673,7 @@
     }
     if (sessEl) {
       var sessLabel =
-        session && status ? session + ' · ' + status : session || status || '—';
+        session && status ? session + ' ' + status : session || status || '—';
       sessEl.textContent = sessLabel;
     }
     if (lapsEl) {
