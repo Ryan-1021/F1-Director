@@ -521,6 +521,28 @@
     if (v) v.textContent = value || '—';
   }
 
+  /** Strip chip: speed + 「 · 」 + direction, no m/s. */
+  function formatWeatherWindChip(wind) {
+    if (wind == null || wind === '' || wind === '—') return '—';
+    var s = String(wind).replace(/\s*(m\/s|km\/h)\s*/gi, ' ');
+    s = s.replace(/\s*·\s*/g, ' · ').replace(/\s+/g, ' ').trim();
+    return s || '—';
+  }
+
+  /** Strip chip: trim trailing .0 on integer pressures, always show hPa when unit omitted. */
+  function formatWeatherPressureChip(pressure) {
+    if (pressure == null || pressure === '' || pressure === '—') return '—';
+    var s = String(pressure).trim();
+    var m = /^([0-9]+(?:\.[0-9]+)?)\s*(.*)$/.exec(s);
+    if (!m) return s;
+    var num = m[1];
+    if (/\.0$/.test(num)) num = num.slice(0, -2);
+    var unitPart = (m[2] || '').trim();
+    if (!unitPart) unitPart = 'hPa';
+    else if (/^hpa$/i.test(unitPart)) unitPart = 'hPa';
+    return num + ' ' + unitPart;
+  }
+
   function updateWeatherStrip() {
     var strip = document.getElementById('weatherStrip');
     if (!strip) return;
@@ -546,11 +568,17 @@
       windTitle = '风速 ' + vals.wind;
       if (vals.windDirDeg) windTitle += '（风向 ' + vals.windDirDeg + '°）';
     }
-    chip('wsWind', vals.wind, windTitle);
-    chip('wsPressure', vals.pressure, vals.pressure !== '—' ? ('气压 ' + vals.pressure) : '气压');
-    chip('wsRain', vals.rain, vals.rain !== '—' ? ('降雨 ' + vals.rain) : '降雨');
+    chip('wsWind', formatWeatherWindChip(vals.wind), windTitle);
+    chip('wsPressure', formatWeatherPressureChip(vals.pressure),
+      vals.pressure !== '—' ? ('气压 ' + vals.pressure) : '气压');
     var rainChip = document.getElementById('wsRain');
-    if (rainChip) rainChip.classList.toggle('rain-warn', !!vals.raining);
+    if (rainChip) {
+      rainChip.hidden = !vals.raining;
+      rainChip.classList.toggle('rain-warn', !!vals.raining);
+      if (vals.raining) {
+        chip('wsRain', vals.rain, vals.rain !== '—' ? ('降雨 ' + vals.rain) : '降雨');
+      }
+    }
   }
 
   /** Android ARGB int -> CSS (same as board app.js). */

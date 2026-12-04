@@ -211,30 +211,61 @@
     .session-strip .ss-meeting { max-width: 96px; }
   }
 
-  /* compact weather chips beside session capsule */
+  /* compact weather strip beside session capsule */
   .weather-strip {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 0;
     flex: 0 1 auto;
     min-width: 0;
-    max-width: min(560px, 48vw);
-    padding: 3px 8px;
+    max-width: min(520px, 46vw);
+    padding: 3px 10px;
     border-radius: 999px;
     background: var(--status-bg);
     border: 1px solid var(--border);
     white-space: nowrap;
     overflow: visible;
   }
-  .weather-strip .ws-chip {
+  .weather-strip .ws-seg {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .weather-strip > .ws-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 0;
+    margin-left: 8px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font-size: 11px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+  .weather-strip > .ws-chip::before {
+    content: '';
+    flex-shrink: 0;
+    align-self: center;
+    width: 1px;
+    height: 12px;
+    margin-right: 8px;
+    background: var(--border-hi);
+    opacity: 0.85;
+  }
+  .weather-strip .ws-seg .ws-chip {
     display: inline-flex;
     align-items: baseline;
     gap: 4px;
     flex-shrink: 0;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: var(--btn-bg);
-    border: 1px solid var(--border);
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
     font-size: 11px;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
@@ -251,10 +282,6 @@
     color: var(--text);
     font-weight: 650;
   }
-  .weather-strip .ws-chip.rain-warn {
-    border-color: rgba(255, 107, 122, 0.45);
-    background: rgba(255, 107, 122, 0.10);
-  }
   .weather-strip .ws-chip.rain-warn .ws-v { color: var(--bad); }
 
   .weather-strip .ws-chip[data-ws="pressure"] {
@@ -269,13 +296,13 @@
   }
   .weather-strip.empty .ws-v { color: var(--muted2); font-weight: 500; }
   @media (max-width: 1280px) {
-    .weather-strip { max-width: min(480px, 42vw); }
+    .weather-strip { max-width: min(380px, 36vw); }
     .weather-strip .ws-chip[data-ws="humidity"],
     .weather-strip .ws-chip[data-ws="wind"] { display: none; }
   }
-  @media (max-width: 980px) {
-    .weather-strip { max-width: min(360px, 38vw); }
-    .weather-strip .ws-chip[data-ws="track"] { display: none; }
+  @media (max-width: 900px) {
+    .weather-strip { max-width: min(300px, 32vw); }
+    .weather-strip .ws-chip[data-ws="pressure"] { display: none; }
   }
 
   /* compact track/flag status chip beside weather */

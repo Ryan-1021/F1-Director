@@ -53,12 +53,14 @@
       <span class="ss-chip clock" id="ssClock">—</span>
     </div>
     <div class="weather-strip empty" id="weatherStrip" title="天气" aria-live="polite">
-      <span class="ws-chip" data-ws="air" id="wsAir"><span class="ws-k">气</span><span class="ws-v">—</span></span>
-      <span class="ws-chip" data-ws="track" id="wsTrack"><span class="ws-k">道</span><span class="ws-v">—</span></span>
+      <span class="ws-seg" data-ws-seg="temps">
+        <span class="ws-chip" data-ws="air" id="wsAir"><span class="ws-k">气温</span><span class="ws-v">—</span></span>
+        <span class="ws-chip" data-ws="track" id="wsTrack"><span class="ws-k">赛道</span><span class="ws-v">—</span></span>
+      </span>
       <span class="ws-chip" data-ws="humidity" id="wsHumidity"><span class="ws-k">湿</span><span class="ws-v">—</span></span>
       <span class="ws-chip" data-ws="wind" id="wsWind"><span class="ws-k">风</span><span class="ws-v">—</span></span>
       <span class="ws-chip" data-ws="pressure" id="wsPressure"><span class="ws-k">压</span><span class="ws-v">—</span></span>
-      <span class="ws-chip" data-ws="rain" id="wsRain"><span class="ws-k">雨</span><span class="ws-v">—</span></span>
+      <span class="ws-chip" data-ws="rain" id="wsRain" hidden><span class="ws-k">雨</span><span class="ws-v">—</span></span>
     </div>
     <div class="track-strip empty" id="trackStrip" title="赛道旗语（来自 Director）" aria-live="polite">
       <span class="ts-chip" id="tsChip"><span class="ts-dot" id="tsDot" aria-hidden="true"></span><span class="ts-label" id="tsLabel">—</span></span>
