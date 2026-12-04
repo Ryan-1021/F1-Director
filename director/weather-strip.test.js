@@ -54,11 +54,20 @@ function extractFunction(src, name) {
 
 var app = fs.readFileSync(path.join(__dirname, 'director-app.js'), 'utf8');
 var html = fs.readFileSync(path.join(__dirname, 'director.html'), 'utf8');
+var css = fs.readFileSync(path.join(__dirname, 'director.css'), 'utf8');
 
 assert(html.indexOf('>气温<') !== -1, 'air label 气温');
 assert(html.indexOf('>赛道<') !== -1, 'track label 赛道');
 assert(html.indexOf('ws-seg') !== -1, 'temps grouped in ws-seg');
 assert(html.indexOf('id="wsRain" hidden') !== -1, 'rain chip hidden by default');
+assert(
+  css.indexOf('.weather-strip .ws-chip.rain-warn .ws-v') !== -1,
+  'rain value uses var(--bad) via rain-warn .ws-v'
+);
+assert(
+  css.indexOf('rain-warn:not([hidden])') === -1,
+  'no rain highlight box on chip'
+);
 
 var formatWind = extractFunction(app, 'formatWeatherWindChip');
 var formatPressure = extractFunction(app, 'formatWeatherPressureChip');
