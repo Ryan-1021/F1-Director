@@ -75,8 +75,18 @@ assert(sources.app.length > 50000, 'director-app.js extracted');
 
 assert(sources.app.indexOf('healthEverOk') !== -1, 'boot health tracks first success');
 assert(sources.app.indexOf('HEALTH_BOOT_POLL_MS') !== -1, 'faster boot health polling');
-assert(sources.app.indexOf('正在连接服务') !== -1, 'boot status copy in app');
-assert(sources.html.indexOf('正在连接服务') !== -1, 'boot status copy in HTML');
+assert(sources.app.indexOf("statusEl.textContent = '连接中'") !== -1,
+  'boot/connecting visible label in app');
+assert(sources.app.indexOf("statusEl.title = 'Director：正在连接服务…'") !== -1,
+  'boot status tooltip in app');
+assert(sources.html.indexOf('>连接中</span>') !== -1 && sources.html.indexOf('id="rcStatus"') !== -1,
+  'boot visible label in HTML');
+assert(sources.html.indexOf('title="Director：正在连接服务…"') !== -1,
+  'boot status tooltip in HTML');
+assert(sources.app.indexOf("statusEl.textContent = '已连接'") !== -1,
+  'connected visible label in app');
+assert(sources.app.indexOf('statusEl.title = msg') !== -1,
+  'connected health details in tooltip');
 
 assert(startCmd.indexOf('All stopped. You can close this window.') !== -1,
   'Start.cmd prints immediate-exit success message');
