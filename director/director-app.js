@@ -521,6 +521,28 @@
     if (v) v.textContent = value || '—';
   }
 
+  /** Strip chip: speed + 「 · 」 + direction, no m/s. */
+  function formatWeatherWindChip(wind) {
+    if (wind == null || wind === '' || wind === '—') return '—';
+    var s = String(wind).replace(/\s*(m\/s|km\/h)\s*/gi, ' ');
+    s = s.replace(/\s*·\s*/g, ' · ').replace(/\s+/g, ' ').trim();
+    return s || '—';
+  }
+
+  /** Strip chip: trim trailing .0 on integer pressures, always show hPa when unit omitted. */
+  function formatWeatherPressureChip(pressure) {
+    if (pressure == null || pressure === '' || pressure === '—') return '—';
+    var s = String(pressure).trim();
+    var m = /^([0-9]+(?:\.[0-9]+)?)\s*(.*)$/.exec(s);
+    if (!m) return s;
+    var num = m[1];
+    if (/\.0$/.test(num)) num = num.slice(0, -2);
+    var unitPart = (m[2] || '').trim();
+    if (!unitPart) unitPart = 'hPa';
+    else if (/^hpa$/i.test(unitPart)) unitPart = 'hPa';
+    return num + ' ' + unitPart;
+  }
+
   function updateWeatherStrip() {
     var strip = document.getElementById('weatherStrip');
     if (!strip) return;
@@ -546,11 +568,17 @@
       windTitle = '风速 ' + vals.wind;
       if (vals.windDirDeg) windTitle += '（风向 ' + vals.windDirDeg + '°）';
     }
-    chip('wsWind', vals.wind, windTitle);
-    chip('wsPressure', vals.pressure, vals.pressure !== '—' ? ('气压 ' + vals.pressure) : '气压');
-    chip('wsRain', vals.rain, vals.rain !== '—' ? ('降雨 ' + vals.rain) : '降雨');
+    chip('wsWind', formatWeatherWindChip(vals.wind), windTitle);
+    chip('wsPressure', formatWeatherPressureChip(vals.pressure),
+      vals.pressure !== '—' ? ('气压 ' + vals.pressure) : '气压');
     var rainChip = document.getElementById('wsRain');
-    if (rainChip) rainChip.classList.toggle('rain-warn', !!vals.raining);
+    if (rainChip) {
+      rainChip.hidden = !vals.raining;
+      rainChip.classList.toggle('rain-warn', !!vals.raining);
+      if (vals.raining) {
+        chip('wsRain', vals.rain, vals.rain !== '—' ? ('降雨 ' + vals.rain) : '降雨');
+      }
+    }
   }
 
   /** Android ARGB int -> CSS (same as board app.js). */
@@ -567,10 +595,9 @@
 
   function updateTrackStrip() {
     var strip = document.getElementById('trackStrip');
-    var chip = document.getElementById('tsChip');
     var labelEl = document.getElementById('tsLabel');
     var dot = document.getElementById('tsDot');
-    if (!strip || !chip || !labelEl) return;
+    if (!strip || !labelEl) return;
     var t = (latestState && latestState.track) || null;
     var label = t && t.label ? String(t.label).trim() : '';
     var detail = t && t.detail ? String(t.detail).trim() : '';
@@ -582,9 +609,9 @@
     var bg = has ? trackArgb(t.color) : '';
     var fg = has ? trackArgb(t.textColor) : '';
     if (has && bg) {
-      chip.style.background = bg;
-      chip.style.color = fg || '#fff';
-      chip.style.borderColor = 'rgba(0,0,0,0.18)';
+      strip.style.background = bg;
+      strip.style.color = fg || '#fff';
+      strip.style.borderColor = 'rgba(0,0,0,0.18)';
       if (dot) {
         // keep a light marker on saturated fills; for near-white fills use dark
         var n = Number(t.color) >>> 0;
@@ -593,9 +620,9 @@
         dot.style.background = lum > 0.72 ? 'rgba(20,24,30,0.85)' : 'rgba(255,255,255,0.92)';
       }
     } else {
-      chip.style.background = '';
-      chip.style.color = '';
-      chip.style.borderColor = '';
+      strip.style.background = '';
+      strip.style.color = '';
+      strip.style.borderColor = '';
       if (dot) dot.style.background = '';
     }
     var tip = [];
@@ -646,7 +673,7 @@
     }
     if (sessEl) {
       var sessLabel =
-        session && status ? session + ' · ' + status : session || status || '—';
+        session && status ? session + ' ' + status : session || status || '—';
       sessEl.textContent = sessLabel;
     }
     if (lapsEl) {

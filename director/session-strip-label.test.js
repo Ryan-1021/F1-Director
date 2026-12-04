@@ -1,6 +1,6 @@
 /*
  * node director/session-strip-label.test.js
- * 场次条 #ssSession：环节名与 SessionStatus 用 · 拼接显示。不进 share/web。
+ * 场次条 #ssSession：环节名与 SessionStatus 用空格拼接；单层分隔线。不进 share/web。
  */
 'use strict';
 
@@ -47,8 +47,15 @@ function extractFunction(src, name) {
 }
 
 var app = fs.readFileSync(path.join(__dirname, 'director-app.js'), 'utf8');
+var html = fs.readFileSync(path.join(__dirname, 'director.html'), 'utf8');
+var css = fs.readFileSync(path.join(__dirname, 'director.css'), 'utf8');
 var fn = extractFunction(app, 'updateSessionStrip');
-assert(fn.indexOf("session + ' · ' + status") >= 0, 'joins session and status with middle dot');
+assert(fn.indexOf("session + ' ' + status") >= 0, 'joins session and status with space');
+assert(fn.indexOf("session + ' · ' + status") < 0, 'session label no middle dot');
+assert(html.indexOf('ss-laps') !== -1 && html.indexOf('ss-clock') !== -1, 'flat laps/clock markup');
+assert(css.indexOf('.session-strip .ss-chip') === -1, 'no inner session chip pills');
+assert(css.indexOf('.session-strip .ss-sep') !== -1 && css.indexOf('var(--border-hi)') !== -1,
+  'session uses vertical dividers');
 
 function makeDom() {
   var nodes = {};
@@ -106,7 +113,7 @@ function runStrip(race, opts) {
   };
 }
 
-assert(runStrip({ session: 'Race', status: 'Finalised' }).sessionLabel === 'Race · Finalised',
+assert(runStrip({ session: 'Race', status: 'Finalised' }).sessionLabel === 'Race Finalised',
   'both session and status');
 assert(runStrip({ session: 'Qualifying', status: '' }).sessionLabel === 'Qualifying',
   'session only');
