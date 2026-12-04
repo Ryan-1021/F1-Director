@@ -282,6 +282,12 @@
     color: var(--text);
     font-weight: 650;
   }
+  .weather-strip > .ws-chip.rain-warn:not([hidden]) {
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(255, 107, 122, 0.10);
+    box-shadow: inset 0 0 0 1px rgba(255, 107, 122, 0.45);
+  }
   .weather-strip .ws-chip.rain-warn .ws-v { color: var(--bad); }
 
   .weather-strip .ws-chip[data-ws="pressure"] {
