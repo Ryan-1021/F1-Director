@@ -86,7 +86,138 @@ assert(edgePs1.indexOf("'--disable-features=msImplicitSignin,msForceBrowserSignI
   'Director profile disables Edge implicit/forced browser sign-in features');
 assert(edgePs1.indexOf("'--allow-browser-signin=false'") !== -1,
   'Director profile disables Chromium browser sign-in integration');
+assert(edgePs1.indexOf('function Ensure-DirectorEdgeProfileMinimumFontSize') !== -1,
+  'Director edge profile sets minimum font size before launch');
+assert(edgePs1.indexOf('minimum_font_size') !== -1 &&
+  edgePs1.indexOf('Get-DirectorEdgeMinimumFontSize') !== -1,
+  'minimum_font_size wired via Get-DirectorEdgeMinimumFontSize');
+assert(edgePs1.indexOf('return 11') !== -1,
+  'Director edge minimum font size is 11px');
+assert(edgePs1.indexOf("Join-Path $profileDir 'Default'") !== -1 &&
+  edgePs1.indexOf("'Preferences'") !== -1,
+  'minimum font pref targets Default\\Preferences in isolated profile');
+var startEdgeFn = edgePs1.slice(edgePs1.indexOf('function Start-DirectorEdgeWithProfile'));
+assert(startEdgeFn.indexOf('Ensure-DirectorEdgeProfileMinimumFontSize') !== -1 &&
+  startEdgeFn.indexOf('Ensure-DirectorEdgeProfileMinimumFontSize') < startEdgeFn.indexOf('Start-Process'),
+  'minimum font pref applied in Start-DirectorEdgeWithProfile before Start-Process');
+assert(edgePs1.indexOf('Test-DirectorEdgePreferencesWritable') !== -1,
+  'skip pref write when Preferences is locked by running Edge');
+assert(edgePs1.indexOf('SOFTWARE\\Policies\\Microsoft\\Edge') === -1,
+  'minimum font is not applied via machine Edge policy registry');
+assert(edgePs1.indexOf('JavaScriptSerializer') === -1 &&
+  edgePs1.indexOf('ConvertFrom-Json') === -1 &&
+  edgePs1.indexOf('ConvertTo-Json') === -1,
+  'Preferences minimum font is not applied via full JSON round-trip');
+assert(edgePs1.indexOf('function Update-DirectorEdgePreferencesMinimumFontSizeText') !== -1,
+  'surgical text patch for minimum_font_size in Preferences');
+assert(edgePs1.indexOf('function Write-DirectorEdgePreferencesTextAtomic') !== -1 &&
+  edgePs1.indexOf('[System.IO.File]::Copy($tmpPath, $PreferencesPath, $true)') !== -1,
+  'Preferences write uses temp file then Copy overwrite');
+assert(edgePs1.indexOf('[System.IO.File]::Delete($prefsPath)') === -1,
+  'Preferences write does not delete live file before move');
+assert(edgePs1.indexOf('{{"webkit":{{"webprefs":{{"minimum_font_size":{0}}}}}}}') !== -1,
+  'PS 5.1 -f seed string escapes literal braces in Preferences seed');
+assert(edgePs1.indexOf('$1"webprefs":{{"{0}":{1}}},') !== -1,
+  'PS 5.1 -f webkit insert string escapes literal braces');
+assert(edgePs1.indexOf("'\"webkit\"\\s*:\\s*\\{\\s*\\}'") !== -1 &&
+  edgePs1.indexOf('\'"webkit":{{"webprefs":{{"{0}":{1}}}}}\'') !== -1,
+  'empty webkit object uses replace-without-trailing-comma path');
+assert(edgePs1.indexOf('\'{"webkit":{"webprefs":{"minimum_font_size":{0}}}}\'') === -1,
+  'broken unescaped Preferences seed -f string is not present');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
+
+function directorEdgeMinFontSeed(minimumFontSize) {
+  return '{"webkit":{"webprefs":{"minimum_font_size":' + minimumFontSize + '}}}';
+}
+
+function directorEdgePatchMinFontText(raw, minimumFontSize) {
+  var trimmed = (raw == null ? '' : String(raw)).trim();
+  if (!trimmed.length) {
+    return { ok: true, changed: true, text: directorEdgeMinFontSeed(minimumFontSize) };
+  }
+  var minKey = 'minimum_font_size';
+  var alreadyPat = new RegExp('"' + minKey + '"\\s*:\\s*' + minimumFontSize + '(?=\\s*[,}])');
+  if (alreadyPat.test(trimmed)) {
+    return { ok: true, changed: false, text: raw };
+  }
+  var anyMinPat = new RegExp('"' + minKey + '"\\s*:');
+  if (anyMinPat.test(trimmed)) {
+    var replacePat = new RegExp('("' + minKey + '"\\s*:\\s*)([^,}]+)');
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(replacePat, '$1' + minimumFontSize)
+    };
+  }
+  if (/"webprefs"\s*:\s*\{\s*\}/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /"webprefs"\s*:\s*\{\s*\}/,
+        '"webprefs":{"' + minKey + '":' + minimumFontSize + '}'
+      )
+    };
+  }
+  if (/"webprefs"\s*:\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /("webprefs"\s*:\s*\{)/,
+        '$1"' + minKey + '":' + minimumFontSize + ','
+      )
+    };
+  }
+  if (/"webkit"\s*:\s*\{\s*\}/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /"webkit"\s*:\s*\{\s*\}/,
+        '"webkit":{"webprefs":{"' + minKey + '":' + minimumFontSize + '}}'
+      )
+    };
+  }
+  if (/"webkit"\s*:\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /("webkit"\s*:\s*\{)/,
+        '$1"webprefs":{"' + minKey + '":' + minimumFontSize + '},'
+      )
+    };
+  }
+  if (/^\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /(\{)/,
+        '$1"webkit":{"webprefs":{"' + minKey + '":' + minimumFontSize + '}},'
+      )
+    };
+  }
+  return { ok: false, changed: false, text: raw };
+}
+
+var bigTs = '13300000000000000';
+var samplePrefs =
+  '{"account_info":[{"id":1}],"webkit":{"webprefs":{"default_font_size":16},"other":' + bigTs + '}}';
+var patched = directorEdgePatchMinFontText(samplePrefs, 11);
+assert(patched.ok && patched.changed, 'patch inserts minimum_font_size into existing webprefs');
+assert(patched.text.indexOf('"minimum_font_size":11') !== -1, 'patched prefs set minimum 11');
+assert(patched.text.indexOf(bigTs) !== -1,
+  'surgical patch preserves large integer literals in Preferences');
+assert(directorEdgePatchMinFontText(samplePrefs.replace('"default_font_size":16', '"minimum_font_size":9'), 11).text
+  .indexOf('"minimum_font_size":11') !== -1,
+  'patch overwrites non-11 minimum_font_size');
+assert(!directorEdgePatchMinFontText('{"webkit":{"webprefs":{"minimum_font_size":11}}}', 11).changed,
+  'patch no-op when minimum_font_size already 11');
+var emptyWebkitPatch = directorEdgePatchMinFontText('{"webkit":{}}', 11);
+assert(emptyWebkitPatch.text === '{"webkit":{"webprefs":{"minimum_font_size":11}}}',
+  'empty webkit object patched to valid JSON without trailing comma');
 assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
   'Manage-DirectorExtensions.cmd invokes ps1');
 assert(manageExtPs1.indexOf('Director-EdgeBrowser.ps1') !== -1,

@@ -185,6 +185,8 @@ Rank swap: both the main timing board and the sector board slide rows to their n
 
 启动参数会在上述独立目录下尽量阻止隐式登录与同步（不写系统级 Edge 策略，日常 Edge 不受影响）。若该目录里曾经已经登录或同步过，需要在本机对该配置手动退出账号或删掉整个 `edge-profile` 目录后重装扩展。
 
+每次打开导播台或扩展管理页面前，会尝试在该配置的 `Default\Preferences` 里写入 `webkit.webprefs.minimum_font_size = 11`（仅影响这份专用配置的最小字号，不改页面 CSS）。若导播台 Edge 仍在运行导致文件被占用，需完全关闭导播台窗口后再启动一次才会写入。
+
 ---
 
 ## 目录结构
