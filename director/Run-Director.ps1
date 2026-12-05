@@ -41,6 +41,9 @@ $MainLoopSleepMs = 400
 $PendingGoodbyeLoopSleepMs = 50
 # Ignore a brief hwnd/PID blip so F5 does not trip the fast-close path.
 $AppWindowGoneCushionMs = 150
+# Server bind on :8720 can fail transiently on Windows; retry a few times before giving up.
+$DirectorStartMaxAttempts = 3
+$DirectorStartRetryDelayMs = 500
 
 $script:DirectorLaunchedAppMode = $false
 $script:DirectorAppWindowHwnd = [IntPtr]::Zero
@@ -159,11 +162,11 @@ function Invoke-F1DirectorStartupCleanup {
     Wait-DirectorPort8720Free
 }
 
-# After Start-DirectorJava, use the same signals as the health wait loop: Java exit,
-# nothing listening on :8720, or something listening but /api/health never passed.
+# After the health wait: retry start only when bind clearly failed (Java exited, or no
+# listener on :8720). A listening port with our Java child still alive is not a bind fail.
 function Test-DirectorBindLikelyFailed {
     if (Test-DirectorJavaExited) { return $true }
-    if (Test-DirectorPort8720Free) {
+    if (-not (Test-DirectorPort8720Free)) {
         $proc = $script:JavaProc
         if ($proc) {
             try {
@@ -451,6 +454,7 @@ function Get-DirectorJavaArguments {
     $parts = @(
         '-XX:+TieredCompilation',
         '-XX:TieredStopAtLevel=1',
+        '-Djava.net.preferIPv4Stack=true',
         '-Dfile.encoding=UTF-8',
         '-Dsun.stdout.encoding=UTF-8',
         '-Dsun.stderr.encoding=UTF-8',
@@ -675,12 +679,13 @@ if (-not $hb.Ok) {
 $script:DirectorBrowserOpened = $false
 $openedUtc = $null
 $ready = $false
-for ($startAttempt = 0; $startAttempt -lt 2; $startAttempt++) {
+for ($startAttempt = 0; $startAttempt -lt $DirectorStartMaxAttempts; $startAttempt++) {
     if ($startAttempt -gt 0) {
-        Write-Host '[!] Port 8720 did not come up; cleaning up and retrying start once...'
+        Write-Host ("[!] Port 8720 did not come up (attempt {0}/{1}); cleaning up and retrying..." -f ($startAttempt + 1), $DirectorStartMaxAttempts)
         Invoke-F1DirectorStartupCleanup
         $script:JavaExitNoted = $false
         Stop-JavaPumps
+        Start-Sleep -Milliseconds $DirectorStartRetryDelayMs
     }
 
     Write-Host 'Starting F1 Director server in this console...'
@@ -690,13 +695,6 @@ for ($startAttempt = 0; $startAttempt -lt 2; $startAttempt++) {
         Write-Host ("  java pid {0}" -f $script:JavaProc.Id)
     } catch {
         Write-Host ("[!] Failed to start Java: {0}" -f $_.Exception.Message)
-    }
-
-    if (-not $script:DirectorBrowserOpened) {
-        Write-Host 'Opening director window (server may still be starting)...'
-        Open-DirectorBrowser
-        $script:DirectorBrowserOpened = $true
-        $openedUtc = [DateTime]::UtcNow
     }
 
     Write-Host 'Waiting for http://127.0.0.1:8720/api/health (console timeout/log) ...'
@@ -713,28 +711,41 @@ for ($startAttempt = 0; $startAttempt -lt 2; $startAttempt++) {
     Write-JavaLogs
     Set-DirectorConsoleTitle
     if ($ready) { break }
-    if ($startAttempt -ge 1) { break }
+    if ($startAttempt -ge ($DirectorStartMaxAttempts - 1)) { break }
     if (-not (Test-DirectorBindLikelyFailed)) { break }
 }
 
 if ($ready) {
     Write-Host '  Director server is ready.'
+    Write-Host 'Opening director window...'
+    Open-DirectorBrowser
+    $script:DirectorBrowserOpened = $true
+    $openedUtc = [DateTime]::UtcNow
 } elseif ($script:JavaExitNoted) {
-    Write-Host '[!] Director server is not running; the page will keep retrying.'
+    Write-Host '[!] Director server is not running (Java exited). No browser window was opened.'
+    Write-Host '    Check the stack trace above, then run Start.cmd again.'
 } else {
-    Write-Host '[!] Health check timed out; the page will keep retrying.'
+    Write-Host '[!] Health check timed out. No browser window was opened.'
+    Write-Host '    Press Enter here or run Stop.cmd to exit, then run Start.cmd again.'
 }
 
 Write-Host ''
-Write-Host 'Director opened in app mode (no address bar / browser chrome).'
-Write-Host '- Server logs                   => this window only'
-Write-Host '- Close the director tab/window  => server stops in ~3s (goodbye); ~5s miss is backup'
-Write-Host '- Heartbeat every 4s'
-Write-Host '- Press Enter here               => stop the Director server'
-Write-Host '- Or close this console window   => server stops'
-Write-Host '- Or run Stop.cmd'
-Write-Host '- F5 refresh is safe             => reload cancels a pending goodbye'
-Write-Host '- Switching tabs / minimizing    => does not stop the server'
+if ($ready) {
+    Write-Host 'Director opened in app mode (no address bar / browser chrome).'
+    Write-Host '- Server logs                   => this window only'
+    Write-Host '- Close the director tab/window  => server stops in ~3s (goodbye); ~5s miss is backup'
+    Write-Host '- Heartbeat every 4s'
+    Write-Host '- Press Enter here               => stop the Director server'
+    Write-Host '- Or close this console window   => server stops'
+    Write-Host '- Or run Stop.cmd'
+    Write-Host '- F5 refresh is safe             => reload cancels a pending goodbye'
+    Write-Host '- Switching tabs / minimizing    => does not stop the server'
+} else {
+    Write-Host 'Director did not start. Server logs (if any) are in this window.'
+    Write-Host '- Press Enter here               => exit'
+    Write-Host '- Or close this console window'
+    Write-Host '- Or run Stop.cmd'
+}
 Write-Host ''
 
 # Ensure cleanup if this PowerShell host is closed while waiting.
@@ -798,15 +809,17 @@ try {
         }
 
         # Optional nudge once if first beat is late (page may have failed to load)
-        $waited = ([DateTime]::UtcNow - $openedUtc).TotalSeconds
-        if ($hb.Ok -and -not $hb.SeenBeat -and $waited -ge $FirstBeatWaitSec) {
-            # Do not auto-kill — user may still be using boards without heartbeat
-            # (old cached page). Keep waiting for Enter / Stop.cmd.
-            # Print once.
-            if (-not $script:LateBeatWarned) {
-                $script:LateBeatWarned = $true
-                Write-Host '[!] No director heartbeat yet. Close the tab will not auto-stop until the page loads.'
-                Write-Host '    Press Enter here or run Stop.cmd to stop the server.'
+        if ($openedUtc -and $hb.Ok -and -not $hb.SeenBeat) {
+            $waited = ([DateTime]::UtcNow - $openedUtc).TotalSeconds
+            if ($waited -ge $FirstBeatWaitSec) {
+                # Do not auto-kill — user may still be using boards without heartbeat
+                # (old cached page). Keep waiting for Enter / Stop.cmd.
+                # Print once.
+                if (-not $script:LateBeatWarned) {
+                    $script:LateBeatWarned = $true
+                    Write-Host '[!] No director heartbeat yet. Close the tab will not auto-stop until the page loads.'
+                    Write-Host '    Press Enter here or run Stop.cmd to stop the server.'
+                }
             }
         }
 

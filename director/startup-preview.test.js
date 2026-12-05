@@ -1,6 +1,6 @@
 /*
  * node director/startup-preview.test.js
- * Early browser open, JVM startup flags, slim director shell, boot health copy.
+ * Start sequencing (health before browser), JVM flags, slim director shell, boot health copy.
  */
 'use strict';
 
@@ -48,19 +48,31 @@ assert(/exit\s+0\s*$/m.test(startPs1), 'Start-Director exits 0 after normal Run-
 assert(ps1.indexOf('function Invoke-F1DirectorStartupCleanup') !== -1, 'conditional startup cleanup');
 assert(/if \(-not \(Test-DirectorPort8720Free\)\) \{[\s\S]*Invoke-F1DirectorStartupCleanup/.test(ps1),
   'skip cleanup when 8720 already free');
-assert(ps1.indexOf('Test-DirectorBindLikelyFailed') !== -1, 'bind-fail detection for one-shot retry');
-var loopPos = ps1.indexOf('for ($startAttempt = 0; $startAttempt -lt 2; $startAttempt++)');
-var openPos = ps1.indexOf('Open-DirectorBrowser', loopPos);
+assert(ps1.indexOf('Test-DirectorBindLikelyFailed') !== -1, 'bind-fail detection for startup retry');
+assert(ps1.indexOf('$DirectorStartMaxAttempts = 3') !== -1, 'up to three Java start attempts');
+assert(ps1.indexOf('$DirectorStartRetryDelayMs') !== -1, 'delay between bind retries');
+var loopPos = ps1.indexOf('for ($startAttempt = 0; $startAttempt -lt $DirectorStartMaxAttempts; $startAttempt++)');
 var waitPos = ps1.indexOf("Write-Host 'Waiting for http://127.0.0.1:8720/api/health", loopPos);
-assert(loopPos >= 0 && openPos > loopPos && waitPos > openPos,
-  'inside start loop: Java start, then browser, then health wait');
+var openAfterReady = ps1.indexOf("Write-Host 'Opening director window...'", loopPos);
+assert(loopPos >= 0 && waitPos > loopPos,
+  'inside start loop: Java start then health wait (no early browser)');
+assert(openAfterReady > loopPos && ps1.indexOf('if ($ready)', openAfterReady - 80) < openAfterReady,
+  'browser opens only after health succeeds');
+assert(ps1.indexOf('Open-DirectorBrowser', loopPos) === -1 || waitPos < ps1.indexOf('Open-DirectorBrowser', loopPos),
+  'Open-DirectorBrowser is not called before health wait in start loop');
 assert((ps1.match(/Start-Process -FilePath \$browser/g) || []).length === 1,
   'single browser launch via Open-DirectorBrowser');
+assert(ps1.indexOf('No browser window was opened') !== -1,
+  'console explains when browser is skipped after failed start');
 assert(ps1.indexOf("'--disable-extensions'") !== -1,
   'app browser launch passes --disable-extensions');
 
 assert(ps1.indexOf('-XX:+TieredCompilation') !== -1, 'JVM TieredCompilation flag');
 assert(ps1.indexOf('-XX:TieredStopAtLevel=1') !== -1, 'JVM TieredStopAtLevel=1 flag');
+var prefer4 = ps1.indexOf('-Djava.net.preferIPv4Stack=true');
+var jarFlag = ps1.indexOf("'-jar'");
+assert(prefer4 >= 0 && prefer4 < jarFlag,
+  'preferIPv4Stack JVM flag appears before -jar');
 
 assert(sync.indexOf("director.css") !== -1, 'Sync publishes director.css');
 assert(sync.indexOf("director-app.js") !== -1, 'Sync publishes director-app.js');
@@ -224,6 +236,23 @@ assert(pendingGoodbyeStop(byePending) === 'fast-ui', 'goodbye ends early when ui
 byePending.uiGone = false;
 byePending.nowMs = 4000;
 assert(pendingGoodbyeStop(byePending) === 'full-grace', 'goodbye still honors 3s when ui alive');
+
+function bindLikelyFailed(state) {
+  if (state.javaExited) return true;
+  if (!state.portFree) {
+    if (state.javaAlive) return false;
+    return true;
+  }
+  return true;
+}
+assert(bindLikelyFailed({ javaExited: true, portFree: true, javaAlive: false }) === true,
+  'bind fail: Java exited => retry');
+assert(bindLikelyFailed({ javaExited: false, portFree: false, javaAlive: true }) === false,
+  'bind ok: port listening and Java alive => no retry');
+assert(bindLikelyFailed({ javaExited: false, portFree: true, javaAlive: true }) === true,
+  'bind fail: port still free after wait => retry');
+assert(bindLikelyFailed({ javaExited: false, portFree: false, javaAlive: false }) === true,
+  'bind fail: port busy but Java gone => retry');
 
 if (failed) {
   console.error(failed + ' failed');
