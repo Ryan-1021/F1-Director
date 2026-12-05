@@ -203,8 +203,14 @@ assert(fillFn.indexOf('liveFillTbAutoCollapsed') !== -1,
   'enter fill records whether auto-collapse should restore on exit');
 assert(fillFn.indexOf('fadeRevealOnExit') !== -1,
   'exit fill only fades the bar back when auto-collapse still applies');
-assert(fillFn.indexOf('barVisibleInFill') !== -1,
-  'exit fill skips the toolbar fade when the bar stayed open in fill');
+var fillExitBlock = fillFn.slice(fillFn.indexOf('var fillCollapsed'));
+assert(fillExitBlock.indexOf('if (fadeRevealOnExit) armLiveToolbarAnim(panel)') !== -1,
+  'toolbar fade on exit only runs for auto-collapse reveal');
+assert(
+  fillExitBlock.indexOf('armLiveToolbarAnim(panel)') <
+    fillExitBlock.indexOf("panel.classList.remove('live-fill-toolbar-collapsed')"),
+  'fade-reveal on exit fill arms the clip before uncollapsing the bar'
+);
 assert(fillFn.indexOf("panel.classList.contains('live-media-fill')") === -1 ||
     fillFn.indexOf("panel.classList.add('live-fill-toolbar-collapsed')") !== -1,
   'fill enter does not reuse live-toolbar-hidden for auto-collapse');

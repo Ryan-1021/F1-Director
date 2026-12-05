@@ -3289,20 +3289,13 @@
     }
     var fillCollapsed = panel.classList.contains('live-fill-toolbar-collapsed');
     var prefHidden = panel.classList.contains('live-toolbar-hidden');
-    var barVisibleInFill = !fillCollapsed && !prefHidden;
     var fadeRevealOnExit = liveFillTbAutoCollapsed && fillCollapsed && !prefHidden;
+    if (fadeRevealOnExit) armLiveToolbarAnim(panel);
     panel.classList.remove('live-fill-toolbar-collapsed');
     liveFillTbAutoCollapsed = false;
     panel.classList.toggle('live-media-fill', false);
     root.classList.toggle('live-media-fill', false);
-    if (barVisibleInFill) {
-      syncLiveUrlToggleButton(panel);
-    } else if (fadeRevealOnExit) {
-      armLiveToolbarAnim(panel);
-      syncLiveUrlToggleButton(panel);
-    } else {
-      syncLiveUrlToggleButton(panel);
-    }
+    syncLiveUrlToggleButton(panel);
     updateLiveFsButton();
   }
 
