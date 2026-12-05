@@ -86,6 +86,24 @@ assert(edgePs1.indexOf("'--disable-features=msImplicitSignin,msForceBrowserSignI
   'Director profile disables Edge implicit/forced browser sign-in features');
 assert(edgePs1.indexOf("'--allow-browser-signin=false'") !== -1,
   'Director profile disables Chromium browser sign-in integration');
+assert(edgePs1.indexOf('function Ensure-DirectorEdgeProfileMinimumFontSize') !== -1,
+  'Director edge profile sets minimum font size before launch');
+assert(edgePs1.indexOf('minimum_font_size') !== -1 &&
+  edgePs1.indexOf('Get-DirectorEdgeMinimumFontSize') !== -1,
+  'minimum_font_size wired via Get-DirectorEdgeMinimumFontSize');
+assert(edgePs1.indexOf('return 11') !== -1,
+  'Director edge minimum font size is 11px');
+assert(edgePs1.indexOf("Join-Path $profileDir 'Default'") !== -1 &&
+  edgePs1.indexOf("'Preferences'") !== -1,
+  'minimum font pref targets Default\\Preferences in isolated profile');
+var startEdgeFn = edgePs1.slice(edgePs1.indexOf('function Start-DirectorEdgeWithProfile'));
+assert(startEdgeFn.indexOf('Ensure-DirectorEdgeProfileMinimumFontSize') !== -1 &&
+  startEdgeFn.indexOf('Ensure-DirectorEdgeProfileMinimumFontSize') < startEdgeFn.indexOf('Start-Process'),
+  'minimum font pref applied in Start-DirectorEdgeWithProfile before Start-Process');
+assert(edgePs1.indexOf('Test-DirectorEdgePreferencesWritable') !== -1,
+  'skip pref write when Preferences is locked by running Edge');
+assert(edgePs1.indexOf('SOFTWARE\\Policies\\Microsoft\\Edge') === -1,
+  'minimum font is not applied via machine Edge policy registry');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
 assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
   'Manage-DirectorExtensions.cmd invokes ps1');
