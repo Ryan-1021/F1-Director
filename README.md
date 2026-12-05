@@ -17,7 +17,7 @@
 
 相对 **v0.2.18**（**v0.2.19** Release）：
 
-- 导播台 Edge `--app` 窗口启动时禁用扩展（`--disable-extensions`），避免 AdGuard 等影响界面；日常 Edge 不受影响（PR #88）
+- 导播台 `--app` 使用独立 Edge/Chrome 配置文件（`%LOCALAPPDATA%\F1-Director\edge-profile`），与日常浏览器分离；新配置默认无扩展，可用 `director\Manage-DirectorExtensions.cmd` 仅在该配置里装扩展
 - 估计赛道图：停车或迷你赛段 2052 时，点冻在最后一格，已超前的会回抽；卢赛尔起终点按 FIA 计时线校准（PR #89）
 - 补上 2027 赛道轮廓：巴林正赛（bahrain-1）、阿尔加维 / 波尔蒂芒、伊斯坦布尔、马德里 Madring，并校准起点与朝向（PR #90）
 - 练习 / 排位场次结束后，清掉赛道上的停车点；进行中仍保留；正赛 / 冲刺规则不变（PR #91）
@@ -185,6 +185,7 @@ Rank swap: both the main timing board and the sector board slide rows to their n
 | `director/` | 导播台源：页面、脚本、UI 覆盖 |
 | `director/Start.cmd` | 实际启动入口 |
 | `director/Stop.cmd` | 强制停 jar、释放 `:8720` |
+| `director/Manage-DirectorExtensions.cmd` | 打开导播台专用 Edge 配置的扩展页（`edge://extensions`） |
 | `director/director.html` | 导播台壳页面（引用 `director.css` / `director-app.js`） |
 | `director/director.css` | 导播台壳样式（发布到 `share/web/`） |
 | `director/director-app.js` | 导播台壳逻辑（发布到 `share/web/`） |
