@@ -3272,13 +3272,30 @@
       closeStreamUrlHistory();
       var active = document.activeElement;
       if (active && active.closest && active.closest('.live-toolbar')) active.blur();
+      liveFillTbAutoCollapsed = false;
+      panel.classList.toggle('live-media-fill', true);
+      root.classList.toggle('live-media-fill', true);
+      if (!panel.classList.contains('live-toolbar-hidden')) {
+        armLiveToolbarAnim(panel);
+        panel.classList.add('live-fill-toolbar-collapsed');
+        liveFillTbAutoCollapsed = true;
+      } else {
+        panel.classList.remove('live-fill-toolbar-collapsed');
+      }
+      applyLiveCropVars();
+      syncLiveUrlToggleButton(panel);
+      updateLiveFsButton();
+      return;
     }
-    // Arm the clip transition before the class flip, and only when the bar is
-    // actually showing. A collapsed 「地址」 stays collapsed on the way out.
-    if (!panel.classList.contains('live-toolbar-hidden')) armLiveToolbarAnim(panel);
-    panel.classList.toggle('live-media-fill', on);
-    root.classList.toggle('live-media-fill', on);
-    if (on) applyLiveCropVars();
+    var fillCollapsed = panel.classList.contains('live-fill-toolbar-collapsed');
+    var prefHidden = panel.classList.contains('live-toolbar-hidden');
+    var fadeRevealOnExit = liveFillTbAutoCollapsed && fillCollapsed && !prefHidden;
+    if (fadeRevealOnExit) armLiveToolbarAnim(panel);
+    panel.classList.remove('live-fill-toolbar-collapsed');
+    liveFillTbAutoCollapsed = false;
+    panel.classList.toggle('live-media-fill', false);
+    root.classList.toggle('live-media-fill', false);
+    syncLiveUrlToggleButton(panel);
     updateLiveFsButton();
   }
 
@@ -3401,9 +3418,31 @@
 
   var LIVE_TOOLBAR_MS = 1000;
   var liveTbAnimTimer = 0;
+  // True when fill auto-collapsed a visible bar on enter (fade back only if still shut on exit).
+  var liveFillTbAutoCollapsed = false;
 
   function isLiveToolbarHidden() {
     try { return localStorage.getItem(STORAGE_LIVE_TB) === '1'; } catch (e) { return false; }
+  }
+
+  function isLiveToolbarVisuallyHidden(panel) {
+    if (!panel) panel = document.querySelector('.fpanel.live-panel');
+    if (!panel) return isLiveToolbarHidden();
+    if (panel.classList.contains('live-toolbar-hidden')) return true;
+    if (panel.classList.contains('live-media-fill') && panel.classList.contains('live-fill-toolbar-collapsed')) {
+      return true;
+    }
+    return false;
+  }
+
+  function syncLiveUrlToggleButton(panel) {
+    panel = panel || document.querySelector('.fpanel.live-panel');
+    var btn = document.getElementById('btnLiveUrlTog');
+    if (!btn) return;
+    var hidden = isLiveToolbarVisuallyHidden(panel);
+    btn.classList.toggle('on', !hidden);
+    btn.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    btn.title = hidden ? '显示地址与延迟栏' : '隐藏地址与延迟栏';
   }
 
   function armLiveToolbarAnim(panel) {
@@ -3422,19 +3461,21 @@
   function applyLiveToolbarHidden(hidden, persist) {
     hidden = !!hidden;
     var panel = document.querySelector('.fpanel.live-panel');
-    var btn = document.getElementById('btnLiveUrlTog');
     var changed = !!(panel && panel.classList.contains('live-toolbar-hidden') !== hidden);
     if (panel) panel.classList.toggle('live-toolbar-hidden', hidden);
-    if (btn) {
-      btn.classList.toggle('on', !hidden);
-      btn.setAttribute('aria-pressed', hidden ? 'false' : 'true');
-      btn.title = hidden ? '显示地址与延迟栏' : '隐藏地址与延迟栏';
-    }
     if (hidden) {
       closeStreamUrlHistory();
       var active = document.activeElement;
       if (active && active.closest && active.closest('.live-toolbar')) active.blur();
+      if (panel && panel.classList.contains('live-media-fill')) {
+        panel.classList.remove('live-fill-toolbar-collapsed');
+        liveFillTbAutoCollapsed = false;
+      }
+    } else if (panel && panel.classList.contains('live-media-fill')) {
+      panel.classList.remove('live-fill-toolbar-collapsed');
+      liveFillTbAutoCollapsed = false;
     }
+    syncLiveUrlToggleButton(panel);
     if (changed && persist) armLiveToolbarAnim(panel);
     if (persist) {
       try {
@@ -3443,6 +3484,15 @@
       } catch (e) {}
       if (typeof persistLayoutsToFile === 'function') persistLayoutsToFile(false);
     }
+  }
+
+  function toggleLiveToolbarVisible(persist) {
+    var panel = document.querySelector('.fpanel.live-panel');
+    if (!panel) return;
+    var hidden = isLiveToolbarVisuallyHidden(panel);
+    if (isLiveMediaFill()) liveFillTbAutoCollapsed = false;
+    if (persist) armLiveToolbarAnim(panel);
+    applyLiveToolbarHidden(!hidden, persist);
   }
 
   function escapeStreamUrlText(s) {
@@ -3496,11 +3546,18 @@
     input.setAttribute('aria-expanded', 'true');
   }
 
+  function exitFillIfStreamChanged(url) {
+    if (!isLiveMediaFill()) return;
+    if (livePlaybackMatches(url)) return;
+    setLiveMediaFill(false);
+  }
+
   function commitTypedStreamUrl() {
     var input = document.getElementById('streamUrl');
     if (!input) return;
     var url = normalizeStreamUrl(input.value);
     if (url) rememberStreamUrl(localStorage, url);
+    exitFillIfStreamChanged(url);
     applyStream(input.value);
     closeStreamUrlHistory();
   }
@@ -3511,6 +3568,7 @@
     var input = document.getElementById('streamUrl');
     if (input) input.value = url;
     rememberStreamUrl(localStorage, url);
+    exitFillIfStreamChanged(url);
     applyStream(url);
     closeStreamUrlHistory();
   }
@@ -3530,7 +3588,7 @@
     btn.dataset.wired = '1';
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      applyLiveToolbarHidden(!isLiveToolbarHidden(), true);
+      toggleLiveToolbarVisible(true);
     });
     btn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
     applyLiveToolbarHidden(isLiveToolbarHidden(), false);

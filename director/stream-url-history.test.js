@@ -151,16 +151,20 @@ assert(html.indexOf('live-fill-leave') === -1, 'fill does not use a leave class 
 assert(html.indexOf('--live-restore-') === -1, 'fill does not measure restore offsets');
 assert(html.indexOf('.fpanel.live-panel.live-toolbar-hidden .live-toolbar { display: none !important; }') === -1,
   '地址 hide is not display:none');
-assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-media-fill \.live-toolbar\s*\{[^}]*opacity\s*:\s*0/.test(html),
-  '地址 hide and fill fade the same bar');
-assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-media-fill \.live-toolbar\s*\{[^}]*translateY\(-6px\)/.test(html),
-  '地址 hide and fill slide the same bar');
-assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-media-fill \.live-toolbar\s*\{[^}]*pointer-events\s*:\s*none/.test(html),
+assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-fill-toolbar-collapsed \.live-toolbar\s*\{[^}]*opacity\s*:\s*0/.test(html),
+  '地址 hide and fill auto-collapse fade the same bar');
+assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-fill-toolbar-collapsed \.live-toolbar\s*\{[^}]*translateY\(-6px\)/.test(html),
+  '地址 hide and fill auto-collapse slide the same bar');
+assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-fill-toolbar-collapsed \.live-toolbar\s*\{[^}]*pointer-events\s*:\s*none/.test(html),
   'hidden address bar does not take clicks');
-assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-media-fill \.live-toolbar\s*\{[^}]*visibility\s*:\s*hidden/.test(html),
+assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar,\s*\n\s*\.fpanel\.live-panel\.live-fill-toolbar-collapsed \.live-toolbar\s*\{[^}]*visibility\s*:\s*hidden/.test(html),
   'hidden address bar is visibility hidden after the fade');
-assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar-clip,\s*\n\s*\.fpanel\.live-panel\.live-media-fill \.live-toolbar-clip\s*\{[^}]*grid-template-rows\s*:\s*0fr/.test(html),
-  '地址 hide and fill collapse the same in-flow slot');
+assert(/\.fpanel\.live-panel\.live-toolbar-hidden \.live-toolbar-clip,\s*\n\s*\.fpanel\.live-panel\.live-fill-toolbar-collapsed \.live-toolbar-clip\s*\{[^}]*grid-template-rows\s*:\s*0fr/.test(html),
+  '地址 hide and fill auto-collapse share the same in-flow slot');
+assert(!/\.fpanel\.live-panel\.live-media-fill \.live-toolbar\s*\{[^}]*opacity\s*:\s*0/.test(html),
+  'fill alone does not hide the address bar');
+assert(/\.fpanel\.live-panel\.live-media-fill:not\(\.live-fill-toolbar-collapsed\):not\(\.live-toolbar-hidden\) \.live-toolbar-clip\s*\{[^}]*overflow:\s*visible/.test(html),
+  'an open bar in fill can show the history dropdown');
 assert(/\.live-toolbar\s*\{[^}]*position:\s*relative/.test(html),
   'the address bar stays position:relative in both modes');
 assert(/\.stream-url-history\s*\{[^}]*transition\s*:/.test(html) === false, 'history dropdown is not transitioned');
@@ -170,7 +174,7 @@ var togEnd = html.indexOf('function wireLiveControls()', togStart);
 var togFn = html.slice(togStart, togEnd);
 assert(togFn.indexOf('setLiveMediaFill') === -1, '地址 toggle does not exit live-media-fill');
 assert(togFn.indexOf('live-media-fill') === -1, '地址 toggle does not touch the fill class');
-assert(togFn.indexOf('applyLiveToolbarHidden(!isLiveToolbarHidden(), true)') !== -1,
+assert(togFn.indexOf('toggleLiveToolbarVisible(true)') !== -1,
   '地址 still toggles toolbar visibility');
 
 var hideStart = html.indexOf('function applyLiveToolbarHidden(hidden, persist)');
@@ -178,13 +182,11 @@ var hideEnd = html.indexOf('function escapeStreamUrlText(', hideStart);
 assert(hideStart >= 0 && hideEnd > hideStart, 'applyLiveToolbarHidden found');
 var hideFn = html.slice(hideStart, hideEnd);
 assert(hideFn.indexOf('armLiveToolbarAnim(panel)') !== -1, '地址 toggle arms the height clip');
-assert(hideFn.indexOf("panel.classList.contains('live-media-fill')") === -1,
-  'hide helper does not branch on fill; the clip class does');
+assert(hideFn.indexOf("panel.classList.contains('live-media-fill')") !== -1,
+  'hide helper clears fill-only collapse when persisting 地址');
 assert(hideFn.indexOf('closeStreamUrlHistory()') !== -1, 'hiding the bar still closes history');
-assert(hideFn.indexOf("btn.classList.toggle('on', !hidden)") !== -1,
-  '地址 toggle uses .on when the bar is expanded');
-assert(hideFn.indexOf("btn.setAttribute('aria-pressed', hidden ? 'false' : 'true')") !== -1,
-  '地址 aria-pressed is true when the bar is shown');
+assert(hideFn.indexOf('syncLiveUrlToggleButton(panel)') !== -1,
+  'hide helper syncs the 地址 button from visual state');
 
 var fillStart = html.indexOf('function setLiveMediaFill(on)');
 var fillEnd = html.indexOf('var LIVE_FS_TITLE_OFF', fillStart);
@@ -192,11 +194,26 @@ assert(fillStart >= 0 && fillEnd > fillStart, 'setLiveMediaFill found');
 var fillFn = html.slice(fillStart, fillEnd);
 assert(fillFn.indexOf('live-fill-leave') === -1, 'setLiveMediaFill does not use a leave class');
 assert(fillFn.indexOf('setTimeout') === -1, 'setLiveMediaFill does not swap layout when a timer ends');
-assert(fillFn.indexOf("panel.classList.toggle('live-media-fill', on)") !== -1,
+assert(fillFn.indexOf("panel.classList.toggle('live-media-fill', true)") !== -1 &&
+    fillFn.indexOf("panel.classList.toggle('live-media-fill', false)") !== -1,
   'fill toggles one class; CSS transitions do the motion');
-assert(fillFn.indexOf("!panel.classList.contains('live-toolbar-hidden')") !== -1,
-  'a collapsed address bar is not armed to fade back in');
-assert(fillFn.indexOf('armLiveToolbarAnim(panel)') !== -1, 'a visible address bar uses the clip transition');
+assert(fillFn.indexOf("panel.classList.add('live-fill-toolbar-collapsed')") !== -1,
+  'enter fill auto-collapses with a fill-only class');
+assert(fillFn.indexOf('liveFillTbAutoCollapsed') !== -1,
+  'enter fill records whether auto-collapse should restore on exit');
+assert(fillFn.indexOf('fadeRevealOnExit') !== -1,
+  'exit fill only fades the bar back when auto-collapse still applies');
+var fillExitBlock = fillFn.slice(fillFn.indexOf('var fillCollapsed'));
+assert(fillExitBlock.indexOf('if (fadeRevealOnExit) armLiveToolbarAnim(panel)') !== -1,
+  'toolbar fade on exit only runs for auto-collapse reveal');
+assert(
+  fillExitBlock.indexOf('armLiveToolbarAnim(panel)') <
+    fillExitBlock.indexOf("panel.classList.remove('live-fill-toolbar-collapsed')"),
+  'fade-reveal on exit fill arms the clip before uncollapsing the bar'
+);
+assert(fillFn.indexOf("panel.classList.contains('live-media-fill')") === -1 ||
+    fillFn.indexOf("panel.classList.add('live-fill-toolbar-collapsed')") !== -1,
+  'fill enter does not reuse live-toolbar-hidden for auto-collapse');
 assert(html.indexOf('var LIVE_TOOLBAR_MS = 1000;') !== -1, 'address bar animates for 1000ms');
 assert(/cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\)/.test(html), 'live chrome uses the theme-wipe easing');
 assert(html.indexOf('#liveIframe') !== -1 && /#liveIframe\s*\{[^}]*transition:\s*transform 1s/.test(html),
@@ -247,6 +264,42 @@ var clipRule = html.match(/(?:^|\n)\s*\.live-toolbar-clip\s*\{[^}]*\}/);
 assert(!!clipRule, 'address clip base rule found');
 assert(clipRule && /position:\s*relative/.test(clipRule[0]) && /z-index:\s*4/.test(clipRule[0]),
   'address clip stays above overflowing video while it fades');
+
+var exitFillStart = html.indexOf('function exitFillIfStreamChanged(url)');
+var exitFillEnd = html.indexOf('function commitTypedStreamUrl()', exitFillStart);
+assert(exitFillStart >= 0 && exitFillEnd > exitFillStart, 'exitFillIfStreamChanged found');
+var exitFillFn = html.slice(exitFillStart, exitFillEnd);
+assert(exitFillFn.indexOf('livePlaybackMatches(url)') !== -1,
+  'fill exit on load compares playback with livePlaybackMatches');
+assert(exitFillFn.indexOf('setLiveMediaFill(false)') !== -1,
+  'fill exit on load uses setLiveMediaFill(false)');
+assert(applyFn.indexOf('setLiveMediaFill') === -1,
+  'applyStream does not exit fill (startup restore stays out)');
+assert(commitFn.indexOf('exitFillIfStreamChanged(url)') !== -1,
+  '载入/回车 exits fill when the url changes');
+var histLoadStart = html.indexOf('function loadStreamUrlFromHistory(url)');
+var histLoadEnd = html.indexOf('function deleteStreamUrlFromHistory(', histLoadStart);
+var histLoadFn = html.slice(histLoadStart, histLoadEnd);
+assert(histLoadFn.indexOf('exitFillIfStreamChanged(url)') !== -1,
+  'history pick exits fill when the url changes');
+
+var escBlock = html.indexOf("if (e.key === 'Escape')");
+var escEnd = html.indexOf("if (e.key !== 'f'", escBlock);
+assert(escBlock >= 0 && escEnd > escBlock, 'Esc handler found');
+var escFn = html.slice(escBlock, escEnd);
+assert(escFn.indexOf('isStreamUrlHistoryOpen()') !== -1,
+  'Esc closes history before leaving fill');
+assert(escFn.indexOf('closeStreamUrlHistory()') < escFn.indexOf('setLiveMediaFill(false)'),
+  'Esc history close runs before fill exit');
+
+var toggleTbStart = html.indexOf('function toggleLiveToolbarVisible(persist)');
+var toggleTbEnd = html.indexOf('function escapeStreamUrlText(', toggleTbStart);
+assert(toggleTbStart >= 0 && toggleTbEnd > toggleTbStart, 'toggleLiveToolbarVisible found');
+var toggleTbFn = html.slice(toggleTbStart, toggleTbEnd);
+assert(toggleTbFn.indexOf('isLiveMediaFill()') !== -1,
+  '地址 toggle branches in fill without exiting fill');
+assert(toggleTbFn.indexOf('setLiveMediaFill') === -1,
+  '地址 toggle never calls setLiveMediaFill');
 
 if (failed) {
   console.error(failed + ' failed');

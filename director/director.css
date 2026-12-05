@@ -579,11 +579,12 @@
   .fpanel.live-panel.minimized .live-toolbar-clip { display: none; }
   /* Hide without display:none so the fade can run. Pointer-events drop immediately;
      visibility waits out the 1s so the bar cannot take clicks after it is gone.
-     「地址」 and 铺满裁切 share this same in-flow bar: it fades and the clip
-     collapses. Fill never switches it to position:absolute, so enter/exit do
-     not redraw a second copy. A bar the user already collapsed stays collapsed. */
+     「地址」 hides via live-toolbar-hidden; enter-fill auto-collapse uses
+     live-fill-toolbar-collapsed without touching the persisted preference.
+     Fill never switches the bar to position:absolute, so enter/exit do not
+     redraw a second copy. A bar the user already collapsed stays collapsed. */
   .fpanel.live-panel.live-toolbar-hidden .live-toolbar,
-  .fpanel.live-panel.live-media-fill .live-toolbar {
+  .fpanel.live-panel.live-fill-toolbar-collapsed .live-toolbar {
     opacity: 0;
     transform: translateY(-6px);
     pointer-events: none;
@@ -600,17 +601,21 @@
       visibility 0s linear 1s;
   }
   .fpanel.live-panel.live-toolbar-hidden .live-toolbar-clip,
-  .fpanel.live-panel.live-media-fill .live-toolbar-clip {
+  .fpanel.live-panel.live-fill-toolbar-collapsed .live-toolbar-clip {
     grid-template-rows: 0fr;
     pointer-events: none;
   }
   .fpanel.live-panel.live-toolbar-hidden .live-toolbar-clip,
-  .fpanel.live-panel.live-media-fill .live-toolbar-clip,
+  .fpanel.live-panel.live-fill-toolbar-collapsed .live-toolbar-clip,
   .fpanel.live-panel.live-tb-anim .live-toolbar-clip,
   .fpanel.live-panel.live-toolbar-hidden .live-toolbar,
-  .fpanel.live-panel.live-media-fill .live-toolbar,
+  .fpanel.live-panel.live-fill-toolbar-collapsed .live-toolbar,
   .fpanel.live-panel.live-tb-anim .live-toolbar {
     overflow: hidden;
+  }
+  .fpanel.live-panel.live-media-fill:not(.live-fill-toolbar-collapsed):not(.live-toolbar-hidden) .live-toolbar-clip {
+    overflow: visible;
+    pointer-events: auto;
   }
   .p-head .win-btns button.live-url-tog {
     width: auto;
