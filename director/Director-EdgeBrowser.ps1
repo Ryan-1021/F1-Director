@@ -52,7 +52,7 @@ function Test-DirectorEdgePreferencesWritable {
 
 function Get-DirectorEdgeMinimumFontSizePreferencesSeed {
     param([int]$MinimumFontSize = (Get-DirectorEdgeMinimumFontSize))
-    return ('{"webkit":{"webprefs":{"minimum_font_size":{0}}}}' -f $MinimumFontSize)
+    return ('{{"webkit":{{"webprefs":{{"minimum_font_size":{0}}}}}}}' -f $MinimumFontSize)
 }
 
 function Update-DirectorEdgePreferencesMinimumFontSizeText {
@@ -104,11 +104,20 @@ function Update-DirectorEdgePreferencesMinimumFontSizeText {
         return @{ Ok = $true; Changed = $true; Text = $newText }
     }
 
+    if ([regex]::IsMatch($trimmed, '"webkit"\s*:\s*\{\s*\}')) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            '"webkit"\s*:\s*\{\s*\}',
+            ('"webkit":{{"webprefs":{{"{0}":{1}}}}}' -f $minKey, $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
     if ([regex]::IsMatch($trimmed, '"webkit"\s*:\s*\{')) {
         $newText = [regex]::Replace(
             $trimmed,
             '("webkit"\s*:\s*\{)',
-            ('$1"webprefs":{{"{0}":{1}},' -f $minKey, $MinimumFontSize),
+            ('$1"webprefs":{{"{0}":{1}}},' -f $minKey, $MinimumFontSize),
             1)
         return @{ Ok = $true; Changed = $true; Text = $newText }
     }

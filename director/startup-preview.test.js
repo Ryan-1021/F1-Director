@@ -115,6 +115,15 @@ assert(edgePs1.indexOf('function Write-DirectorEdgePreferencesTextAtomic') !== -
   'Preferences write uses temp file then Copy overwrite');
 assert(edgePs1.indexOf('[System.IO.File]::Delete($prefsPath)') === -1,
   'Preferences write does not delete live file before move');
+assert(edgePs1.indexOf('{{"webkit":{{"webprefs":{{"minimum_font_size":{0}}}}}}}') !== -1,
+  'PS 5.1 -f seed string escapes literal braces in Preferences seed');
+assert(edgePs1.indexOf('$1"webprefs":{{"{0}":{1}}},') !== -1,
+  'PS 5.1 -f webkit insert string escapes literal braces');
+assert(edgePs1.indexOf("'\"webkit\"\\s*:\\s*\\{\\s*\\}'") !== -1 &&
+  edgePs1.indexOf('\'"webkit":{{"webprefs":{{"{0}":{1}}}}}\'') !== -1,
+  'empty webkit object uses replace-without-trailing-comma path');
+assert(edgePs1.indexOf('\'{"webkit":{"webprefs":{"minimum_font_size":{0}}}}\'') === -1,
+  'broken unescaped Preferences seed -f string is not present');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
 
 function directorEdgeMinFontSeed(minimumFontSize) {
@@ -160,6 +169,16 @@ function directorEdgePatchMinFontText(raw, minimumFontSize) {
       )
     };
   }
+  if (/"webkit"\s*:\s*\{\s*\}/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /"webkit"\s*:\s*\{\s*\}/,
+        '"webkit":{"webprefs":{"' + minKey + '":' + minimumFontSize + '}}'
+      )
+    };
+  }
   if (/"webkit"\s*:\s*\{/.test(trimmed)) {
     return {
       ok: true,
@@ -196,6 +215,9 @@ assert(directorEdgePatchMinFontText(samplePrefs.replace('"default_font_size":16'
   'patch overwrites non-11 minimum_font_size');
 assert(!directorEdgePatchMinFontText('{"webkit":{"webprefs":{"minimum_font_size":11}}}', 11).changed,
   'patch no-op when minimum_font_size already 11');
+var emptyWebkitPatch = directorEdgePatchMinFontText('{"webkit":{}}', 11);
+assert(emptyWebkitPatch.text === '{"webkit":{"webprefs":{"minimum_font_size":11}}}',
+  'empty webkit object patched to valid JSON without trailing comma');
 assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
   'Manage-DirectorExtensions.cmd invokes ps1');
 assert(manageExtPs1.indexOf('Director-EdgeBrowser.ps1') !== -1,
