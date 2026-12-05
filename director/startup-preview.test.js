@@ -124,6 +124,14 @@ assert(edgePs1.indexOf("'\"webkit\"\\s*:\\s*\\{\\s*\\}'") !== -1 &&
   'empty webkit object uses replace-without-trailing-comma path');
 assert(edgePs1.indexOf('\'{"webkit":{"webprefs":{"minimum_font_size":{0}}}}\'') === -1,
   'broken unescaped Preferences seed -f string is not present');
+assert(edgePs1.indexOf('\'"{0}"\\s*:\\s*{1}(?=\\s*[,}}])\' -f') !== -1,
+  'PS 5.1 -f alreadyPat regex escapes literal } before lookahead comma/brace');
+assert(edgePs1.indexOf('(\'("{0}"\\s*:\\s*)([^,}}]+)\' -f') !== -1,
+  'PS 5.1 -f replacePat regex escapes literal } in character class');
+assert(edgePs1.indexOf('\'"{0}"\\s*:\\s*{1}(?=\\s*[,}])\' -f') === -1,
+  'broken unescaped } in alreadyPat -f format string is not present');
+assert(edgePs1.indexOf('(\'("{0}"\\s*:\\s*)([^,}]+)\' -f') === -1,
+  'broken unescaped } in replacePat -f format string is not present');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
 
 function directorEdgeMinFontSeed(minimumFontSize) {
