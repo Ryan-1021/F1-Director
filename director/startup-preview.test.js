@@ -17,6 +17,9 @@ function assert(cond, msg) {
 
 var root = path.join(__dirname);
 var ps1 = fs.readFileSync(path.join(root, 'Run-Director.ps1'), 'utf8');
+var edgePs1 = fs.readFileSync(path.join(root, 'Director-EdgeBrowser.ps1'), 'utf8');
+var manageExtPs1 = fs.readFileSync(path.join(root, 'Manage-DirectorExtensions.ps1'), 'utf8');
+var manageExtCmd = fs.readFileSync(path.join(root, 'Manage-DirectorExtensions.cmd'), 'utf8');
 var sync = fs.readFileSync(path.join(root, 'Sync-WebPublish.ps1'), 'utf8');
 var startCmd = fs.readFileSync(path.join(root, 'Start.cmd'), 'utf8');
 var startPs1 = fs.readFileSync(path.join(root, 'Start-Director.ps1'), 'utf8');
@@ -60,12 +63,36 @@ assert(openAfterReady > loopPos && ps1.indexOf('if ($ready)', openAfterReady - 8
   'browser opens only after health succeeds');
 assert(ps1.indexOf('Open-DirectorBrowser', loopPos) === -1 || waitPos < ps1.indexOf('Open-DirectorBrowser', loopPos),
   'Open-DirectorBrowser is not called before health wait in start loop');
-assert((ps1.match(/Start-Process -FilePath \$browser/g) || []).length === 1,
-  'single browser launch via Open-DirectorBrowser');
+assert(ps1.indexOf('Start-DirectorEdgeWithProfile') !== -1,
+  'Open-DirectorBrowser uses isolated profile helper');
+assert((ps1.match(/Start-DirectorEdgeWithProfile/g) || []).length === 1,
+  'single app-mode browser launch via Start-DirectorEdgeWithProfile');
 assert(ps1.indexOf('No browser window was opened') !== -1,
   'console explains when browser is skipped after failed start');
-assert(ps1.indexOf("'--disable-extensions'") !== -1,
-  'app browser launch passes --disable-extensions');
+assert(ps1.indexOf("'--disable-extensions'") === -1,
+  'official Director launch does not pass --disable-extensions');
+assert(edgePs1.indexOf("'--disable-extensions'") === -1,
+  'Director-EdgeBrowser does not pass --disable-extensions');
+assert(edgePs1.indexOf("Join-Path $env:LOCALAPPDATA 'F1-Director\\edge-profile'") !== -1,
+  'Director edge profile under LOCALAPPDATA');
+assert(edgePs1.indexOf('"--user-data-dir=$profileDir"') !== -1,
+  'user-data-dir bound to profile directory');
+assert(edgePs1.indexOf("'--no-first-run'") !== -1, 'profile suppresses first-run prompts');
+assert(edgePs1.indexOf("'--no-default-browser-check'") !== -1,
+  'profile suppresses default-browser check');
+assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
+assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
+  'Manage-DirectorExtensions.cmd invokes ps1');
+assert(manageExtPs1.indexOf('Director-EdgeBrowser.ps1') !== -1,
+  'manage-extensions shares edge profile module');
+assert(manageExtPs1.indexOf('Start-DirectorEdgeWithProfile') !== -1,
+  'manage-extensions launches with same profile helper');
+assert(manageExtPs1.indexOf('Get-DirectorBrowserExtensionsUrl') !== -1,
+  'manage-extensions opens browser extensions page');
+assert(edgePs1.indexOf('edge://extensions') !== -1,
+  'edge extensions URL defined for Director profile');
+assert(ps1.indexOf('Get-DirectorEdgeProfileCommandLineMarker') !== -1,
+  'app pid tracking scopes to Director edge profile');
 
 assert(ps1.indexOf('-XX:+TieredCompilation') !== -1, 'JVM TieredCompilation flag');
 assert(ps1.indexOf('-XX:TieredStopAtLevel=1') !== -1, 'JVM TieredStopAtLevel=1 flag');
@@ -144,6 +171,9 @@ assert(ps1.indexOf('DirectorAppWindow') !== -1,
   'user32 DirectorAppWindow helper for hwnd checks');
 assert(ps1.indexOf('--app=*director.html*') !== -1,
   'app browser pid matched by director.html --app command line');
+assert(ps1.indexOf('F1-Director\\edge-profile') !== -1 ||
+    ps1.indexOf('Get-DirectorEdgeProfileCommandLineMarker') !== -1,
+  'app browser pid also matched by Director profile marker');
 assert(ps1.indexOf('FindDirectorWindowByTitle') === -1,
   'no global title scan for app window (avoids console/Cursor false match)');
 assert(ps1.indexOf('Director Console", StringComparison.OrdinalIgnoreCase') !== -1,

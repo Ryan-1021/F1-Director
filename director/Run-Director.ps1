@@ -53,24 +53,7 @@ $script:DirectorAppHadWindow = $false
 $script:DirectorAppUiGoneSinceUtc = $null
 $script:DirectorAppWindowApiReady = $false
 
-function Find-AppBrowser {
-    $candidates = @(
-        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
-        (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
-    )
-    foreach ($p in $candidates) {
-        if ($p -and (Test-Path -LiteralPath $p)) { return $p }
-    }
-    foreach ($name in @('msedge', 'chrome')) {
-        $cmd = Get-Command $name -ErrorAction SilentlyContinue
-        if ($cmd -and $cmd.Source) { return $cmd.Source }
-    }
-    return $null
-}
+. (Join-Path $PSScriptRoot 'Director-EdgeBrowser.ps1')
 
 function Test-DirectorTrackedJavaExited {
     $proc = $script:JavaProc
@@ -333,12 +316,14 @@ public static class DirectorAppWindow {
 }
 
 function Get-DirectorAppBrowserPid {
+    $profileMarker = Get-DirectorEdgeProfileCommandLineMarker
     try {
         $rows = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
             Where-Object {
                 $_.CommandLine -and
                 ($_.Name -eq 'msedge.exe' -or $_.Name -eq 'chrome.exe') -and
-                ($_.CommandLine -like '*--app=*director.html*')
+                ($_.CommandLine -like '*--app=*director.html*') -and
+                ($_.CommandLine -like ('*' + $profileMarker + '*'))
             })
         if ($rows.Count -gt 0) { return [int]$rows[0].ProcessId }
     } catch {}
@@ -432,9 +417,11 @@ function Open-DirectorBrowser {
     $browser = Find-AppBrowser
     if ($browser) {
         $appArg = "--app=$DirectorUrl"
+        $profileDir = Get-DirectorEdgeUserDataDir
         Write-Host ("Opening director in app mode: {0} {1}" -f $browser, $appArg)
-        # Extensions off in this --app window only; normal Edge profile browsing unchanged.
-        Start-Process -FilePath $browser -ArgumentList @($appArg, '--disable-extensions')
+        Write-Host ("Director Edge profile: {0}" -f $profileDir)
+        # Isolated user-data-dir: everyday Edge is unaffected; extensions are per this profile only.
+        Start-DirectorEdgeWithProfile -BrowserExe $browser -LeadingArgs @($appArg)
         $script:DirectorLaunchedAppMode = $true
         Initialize-DirectorAppWindowApi
     } else {
