@@ -104,7 +104,98 @@ assert(edgePs1.indexOf('Test-DirectorEdgePreferencesWritable') !== -1,
   'skip pref write when Preferences is locked by running Edge');
 assert(edgePs1.indexOf('SOFTWARE\\Policies\\Microsoft\\Edge') === -1,
   'minimum font is not applied via machine Edge policy registry');
+assert(edgePs1.indexOf('JavaScriptSerializer') === -1 &&
+  edgePs1.indexOf('ConvertFrom-Json') === -1 &&
+  edgePs1.indexOf('ConvertTo-Json') === -1,
+  'Preferences minimum font is not applied via full JSON round-trip');
+assert(edgePs1.indexOf('function Update-DirectorEdgePreferencesMinimumFontSizeText') !== -1,
+  'surgical text patch for minimum_font_size in Preferences');
+assert(edgePs1.indexOf('function Write-DirectorEdgePreferencesTextAtomic') !== -1 &&
+  edgePs1.indexOf('[System.IO.File]::Copy($tmpPath, $PreferencesPath, $true)') !== -1,
+  'Preferences write uses temp file then Copy overwrite');
+assert(edgePs1.indexOf('[System.IO.File]::Delete($prefsPath)') === -1,
+  'Preferences write does not delete live file before move');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
+
+function directorEdgeMinFontSeed(minimumFontSize) {
+  return '{"webkit":{"webprefs":{"minimum_font_size":' + minimumFontSize + '}}}';
+}
+
+function directorEdgePatchMinFontText(raw, minimumFontSize) {
+  var trimmed = (raw == null ? '' : String(raw)).trim();
+  if (!trimmed.length) {
+    return { ok: true, changed: true, text: directorEdgeMinFontSeed(minimumFontSize) };
+  }
+  var minKey = 'minimum_font_size';
+  var alreadyPat = new RegExp('"' + minKey + '"\\s*:\\s*' + minimumFontSize + '(?=\\s*[,}])');
+  if (alreadyPat.test(trimmed)) {
+    return { ok: true, changed: false, text: raw };
+  }
+  var anyMinPat = new RegExp('"' + minKey + '"\\s*:');
+  if (anyMinPat.test(trimmed)) {
+    var replacePat = new RegExp('("' + minKey + '"\\s*:\\s*)([^,}]+)');
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(replacePat, '$1' + minimumFontSize)
+    };
+  }
+  if (/"webprefs"\s*:\s*\{\s*\}/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /"webprefs"\s*:\s*\{\s*\}/,
+        '"webprefs":{"' + minKey + '":' + minimumFontSize + '}'
+      )
+    };
+  }
+  if (/"webprefs"\s*:\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /("webprefs"\s*:\s*\{)/,
+        '$1"' + minKey + '":' + minimumFontSize + ','
+      )
+    };
+  }
+  if (/"webkit"\s*:\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /("webkit"\s*:\s*\{)/,
+        '$1"webprefs":{"' + minKey + '":' + minimumFontSize + '},'
+      )
+    };
+  }
+  if (/^\s*\{/.test(trimmed)) {
+    return {
+      ok: true,
+      changed: true,
+      text: trimmed.replace(
+        /(\{)/,
+        '$1"webkit":{"webprefs":{"' + minKey + '":' + minimumFontSize + '}},'
+      )
+    };
+  }
+  return { ok: false, changed: false, text: raw };
+}
+
+var bigTs = '13300000000000000';
+var samplePrefs =
+  '{"account_info":[{"id":1}],"webkit":{"webprefs":{"default_font_size":16},"other":' + bigTs + '}}';
+var patched = directorEdgePatchMinFontText(samplePrefs, 11);
+assert(patched.ok && patched.changed, 'patch inserts minimum_font_size into existing webprefs');
+assert(patched.text.indexOf('"minimum_font_size":11') !== -1, 'patched prefs set minimum 11');
+assert(patched.text.indexOf(bigTs) !== -1,
+  'surgical patch preserves large integer literals in Preferences');
+assert(directorEdgePatchMinFontText(samplePrefs.replace('"default_font_size":16', '"minimum_font_size":9'), 11).text
+  .indexOf('"minimum_font_size":11') !== -1,
+  'patch overwrites non-11 minimum_font_size');
+assert(!directorEdgePatchMinFontText('{"webkit":{"webprefs":{"minimum_font_size":11}}}', 11).changed,
+  'patch no-op when minimum_font_size already 11');
 assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
   'Manage-DirectorExtensions.cmd invokes ps1');
 assert(manageExtPs1.indexOf('Director-EdgeBrowser.ps1') !== -1,

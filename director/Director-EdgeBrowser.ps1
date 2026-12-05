@@ -50,6 +50,101 @@ function Test-DirectorEdgePreferencesWritable {
     }
 }
 
+function Get-DirectorEdgeMinimumFontSizePreferencesSeed {
+    param([int]$MinimumFontSize = (Get-DirectorEdgeMinimumFontSize))
+    return ('{"webkit":{"webprefs":{"minimum_font_size":{0}}}}' -f $MinimumFontSize)
+}
+
+function Update-DirectorEdgePreferencesMinimumFontSizeText {
+    param(
+        [AllowNull()][string]$Raw,
+        [int]$MinimumFontSize = (Get-DirectorEdgeMinimumFontSize)
+    )
+    if ($null -eq $Raw) { $Raw = '' }
+    $trimmed = $Raw.Trim()
+    if ($trimmed.Length -eq 0) {
+        return @{
+            Ok      = $true
+            Changed = $true
+            Text    = (Get-DirectorEdgeMinimumFontSizePreferencesSeed -MinimumFontSize $MinimumFontSize)
+        }
+    }
+
+    $minKey = 'minimum_font_size'
+    $alreadyPat = ('"{0}"\s*:\s*{1}(?=\s*[,}])' -f [regex]::Escape($minKey), $MinimumFontSize)
+    if ([regex]::IsMatch($trimmed, $alreadyPat)) {
+        return @{ Ok = $true; Changed = $false; Text = $Raw }
+    }
+
+    $anyMinPat = ('"{0}"\s*:\s*' -f [regex]::Escape($minKey))
+    if ([regex]::IsMatch($trimmed, $anyMinPat)) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            ('("{0}"\s*:\s*)([^,}]+)' -f [regex]::Escape($minKey)),
+            ('$1{0}' -f $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
+    if ([regex]::IsMatch($trimmed, '"webprefs"\s*:\s*\{\s*\}')) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            '"webprefs"\s*:\s*\{\s*\}',
+            ('"webprefs":{{"{0}":{1}}}' -f $minKey, $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
+    if ([regex]::IsMatch($trimmed, '"webprefs"\s*:\s*\{')) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            '("webprefs"\s*:\s*\{)',
+            ('$1"{0}":{1},' -f $minKey, $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
+    if ([regex]::IsMatch($trimmed, '"webkit"\s*:\s*\{')) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            '("webkit"\s*:\s*\{)',
+            ('$1"webprefs":{{"{0}":{1}},' -f $minKey, $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
+    if ([regex]::IsMatch($trimmed, '^\s*\{')) {
+        $newText = [regex]::Replace(
+            $trimmed,
+            '(\{)',
+            ('$1"webkit":{{"webprefs":{{"{0}":{1}}}}},' -f $minKey, $MinimumFontSize),
+            1)
+        return @{ Ok = $true; Changed = $true; Text = $newText }
+    }
+
+    return @{ Ok = $false; Changed = $false; Text = $Raw }
+}
+
+function Write-DirectorEdgePreferencesTextAtomic {
+    param(
+        [Parameter(Mandatory = $true)][string]$PreferencesPath,
+        [Parameter(Mandatory = $true)][string]$Text
+    )
+    $tmpPath = $PreferencesPath + '.f1-director-tmp'
+    $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+    try {
+        [System.IO.File]::WriteAllText($tmpPath, $Text, $utf8NoBom)
+        [System.IO.File]::Copy($tmpPath, $PreferencesPath, $true)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if (Test-Path -LiteralPath $tmpPath) {
+            Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Ensure-DirectorEdgeProfileMinimumFontSize {
     param([int]$MinimumFontSize = (Get-DirectorEdgeMinimumFontSize))
     $prefsPath = Get-DirectorEdgeDefaultPreferencesPath
@@ -57,77 +152,20 @@ function Ensure-DirectorEdgeProfileMinimumFontSize {
         return $false
     }
 
-    Add-Type -AssemblyName System.Web.Extensions
-    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-    $serializer.MaxJsonLength = 2147483647
-    $serializer.RecursionLimit = 64
-
-    $raw = $null
-    if (Test-Path -LiteralPath $prefsPath) {
-        $raw = [System.IO.File]::ReadAllText($prefsPath)
+    if (-not (Test-Path -LiteralPath $prefsPath)) {
+        $seed = Get-DirectorEdgeMinimumFontSizePreferencesSeed -MinimumFontSize $MinimumFontSize
+        return (Write-DirectorEdgePreferencesTextAtomic -PreferencesPath $prefsPath -Text $seed)
     }
 
-    $root = $null
-    if ($raw -and $raw.Trim().Length -gt 0) {
-        try {
-            $root = $serializer.DeserializeObject($raw)
-        } catch {
-            return $false
-        }
-    }
-    if ($null -eq $root) {
-        $root = @{}
-    }
-    if ($root -isnot [System.Collections.IDictionary]) {
+    $raw = [System.IO.File]::ReadAllText($prefsPath)
+    $result = Update-DirectorEdgePreferencesMinimumFontSizeText -Raw $raw -MinimumFontSize $MinimumFontSize
+    if (-not $result.Ok) {
         return $false
     }
-
-    if (-not $root.ContainsKey('webkit')) {
-        $root['webkit'] = @{}
-    }
-    $webkit = $root['webkit']
-    if ($null -eq $webkit -or $webkit -isnot [System.Collections.IDictionary]) {
-        $webkit = @{}
-        $root['webkit'] = $webkit
-    }
-    if (-not $webkit.ContainsKey('webprefs')) {
-        $webkit['webprefs'] = @{}
-    }
-    $webprefs = $webkit['webprefs']
-    if ($null -eq $webprefs -or $webprefs -isnot [System.Collections.IDictionary]) {
-        $webprefs = @{}
-        $webkit['webprefs'] = $webprefs
-    }
-
-    $current = $null
-    if ($webprefs.ContainsKey('minimum_font_size')) {
-        $current = $webprefs['minimum_font_size']
-    }
-    if ($null -ne $current) {
-        try {
-            if ([int]$current -eq $MinimumFontSize) { return $true }
-        } catch {
-            # fall through and overwrite invalid value
-        }
-    }
-    $webprefs['minimum_font_size'] = $MinimumFontSize
-
-    $json = $serializer.Serialize($root)
-    $tmpPath = $prefsPath + '.f1-director-tmp'
-    $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-    try {
-        [System.IO.File]::WriteAllText($tmpPath, $json, $utf8NoBom)
-        if (Test-Path -LiteralPath $prefsPath) {
-            [System.IO.File]::Delete($prefsPath)
-        }
-        [System.IO.File]::Move($tmpPath, $prefsPath)
+    if (-not $result.Changed) {
         return $true
-    } catch {
-        if (Test-Path -LiteralPath $tmpPath) {
-            Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
-        }
-        return $false
     }
+    return (Write-DirectorEdgePreferencesTextAtomic -PreferencesPath $prefsPath -Text $result.Text)
 }
 
 function Get-DirectorEdgeProfileArgs {
