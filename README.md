@@ -175,6 +175,16 @@ Rank swap: both the main timing board and the sector board slide rows to their n
 
 若要把快捷方式放到桌面：对 `启动导播台.exe` 选「发送到 → 桌面」，图标会跟着 exe 走。
 
+### 导播台专用浏览器配置与扩展
+
+导播台使用独立的 Edge/Chrome 用户目录（`%LOCALAPPDATA%\F1-Director\edge-profile`），与日常浏览器分开；新配置默认没有扩展，也不应登录账号或同步。
+
+要在导播台里安装或开关扩展，双击 `director\Manage-DirectorExtensions.cmd`，会打开这份专用配置的扩展页。导播台开着或关着都可以用。这里装的插件只作用于导播台，不会进到日常 Edge。
+
+建议先打开导播台，再运行这个入口。AdGuard 这类会改页面的插件如果装进这份配置，可能再次影响到导播台界面。请勿在这份配置里登录微软账号，否则日常插件可能被同步进来。
+
+启动参数会在上述独立目录下尽量阻止隐式登录与同步（不写系统级 Edge 策略，日常 Edge 不受影响）。若该目录里曾经已经登录或同步过，需要在本机对该配置手动退出账号或删掉整个 `edge-profile` 目录后重装扩展。
+
 ---
 
 ## 目录结构

@@ -21,10 +21,15 @@ function Ensure-DirectorEdgeUserDataDir {
 
 function Get-DirectorEdgeProfileArgs {
     $profileDir = Ensure-DirectorEdgeUserDataDir
+    # Process flags only (no HKCU/HKLM policies): block implicit MSA sign-in and sync
+    # in this user-data-dir. Everyday default Edge profile is unaffected.
     return @(
         "--user-data-dir=$profileDir",
         '--no-first-run',
-        '--no-default-browser-check'
+        '--no-default-browser-check',
+        '--disable-sync',
+        '--disable-features=msImplicitSignin,msForceBrowserSignIn',
+        '--allow-browser-signin=false'
     )
 }
 

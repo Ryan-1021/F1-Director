@@ -80,6 +80,12 @@ assert(edgePs1.indexOf('"--user-data-dir=$profileDir"') !== -1,
 assert(edgePs1.indexOf("'--no-first-run'") !== -1, 'profile suppresses first-run prompts');
 assert(edgePs1.indexOf("'--no-default-browser-check'") !== -1,
   'profile suppresses default-browser check');
+assert(edgePs1.indexOf("'--disable-sync'") !== -1,
+  'Director profile disables browser sync');
+assert(edgePs1.indexOf("'--disable-features=msImplicitSignin,msForceBrowserSignIn'") !== -1,
+  'Director profile disables Edge implicit/forced browser sign-in features');
+assert(edgePs1.indexOf("'--allow-browser-signin=false'") !== -1,
+  'Director profile disables Chromium browser sign-in integration');
 assert(ps1.indexOf('Director-EdgeBrowser.ps1') !== -1, 'Run-Director dot-sources edge profile helpers');
 assert(manageExtCmd.indexOf('Manage-DirectorExtensions.ps1') !== -1,
   'Manage-DirectorExtensions.cmd invokes ps1');

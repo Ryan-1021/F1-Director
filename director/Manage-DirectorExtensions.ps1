@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Director-EdgeBrowser.ps1')
 
 Write-Host 'F1 Director browser profile (Director window only; not your everyday Edge).'
+Write-Host 'Do not sign in here; sync can pull everyday extensions into the Director window.'
 Write-Host 'Install extensions here only if you want them inside the Director app window.'
 Write-Host 'A fresh profile starts with no extensions. AdGuard here can affect the Director UI again.'
 Write-Host ''
