@@ -71,7 +71,7 @@ function Update-DirectorEdgePreferencesMinimumFontSizeText {
     }
 
     $minKey = 'minimum_font_size'
-    $alreadyPat = ('"{0}"\s*:\s*{1}(?=\s*[,}])' -f [regex]::Escape($minKey), $MinimumFontSize)
+    $alreadyPat = ('"{0}"\s*:\s*{1}(?=\s*[,}}])' -f [regex]::Escape($minKey), $MinimumFontSize)
     if ([regex]::IsMatch($trimmed, $alreadyPat)) {
         return @{ Ok = $true; Changed = $false; Text = $Raw }
     }
@@ -80,7 +80,7 @@ function Update-DirectorEdgePreferencesMinimumFontSizeText {
     if ([regex]::IsMatch($trimmed, $anyMinPat)) {
         $newText = [regex]::Replace(
             $trimmed,
-            ('("{0}"\s*:\s*)([^,}]+)' -f [regex]::Escape($minKey)),
+            ('("{0}"\s*:\s*)([^,}}]+)' -f [regex]::Escape($minKey)),
             ('$1{0}' -f $MinimumFontSize),
             1)
         return @{ Ok = $true; Changed = $true; Text = $newText }
