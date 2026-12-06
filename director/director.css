@@ -16,7 +16,7 @@
     --muted: #7d8b9c;
     --muted2: #5a6778;
     --live: #ff3b5c;
-    --ok: #ff5a5a;
+    --ok: var(--accent);
     --bad: #ff6b7a;
     --warn: #f0b429;
     --bar-h: 46px;

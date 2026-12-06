@@ -17,7 +17,7 @@
   --text: #eef3f8;
   --muted: #7d8b9c;
   --muted2: #5a6778;
-  --ok: #ff5a5a;
+  --ok: var(--accent);
   --bad: #ff6b7a;
   --warn: #f0b429;
   --r: 10px;
@@ -104,6 +104,7 @@ html[data-theme="day"] {
   --flags-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
   --chip-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
   --teal: #c40500;
+  --ok: #b91c1c;
   /* Same yellow / green / purple as night. Darkening these plus the night
      inset shadow read as a muddy mask on the white cell. Empty/dim stay pale. */
   --sec-mini-empty: rgba(15, 23, 42, 0.12);
@@ -738,7 +739,7 @@ table.timing {
   --rank-swap-ms: 2000ms;
   --rank-swap-ease: ease;
   --rank-swap-up: var(--sec-mini-green);
-  --rank-swap-down: #ff5a5a;
+  --rank-swap-down: var(--accent);
 }
 table.timing tr[data-car] {
   position: relative;
