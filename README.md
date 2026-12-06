@@ -3,7 +3,24 @@
 把官方赛时数据摊成可拖拽的导播台：成绩榜、赛段、天气、赛道图、轮胎与车手圈等，本机一键开跑。
 
 **项目名称：** F1 导播台 / F1-Director  
-**壳层版本：** [`VERSION`](VERSION) 当前为 **0.2.20+20261129**（只标识本导播台壳；内嵌时序 jar 仍为 **0.1.15_modify**，勿与壳版本混读）
+**壳层版本：** [`VERSION`](VERSION) 当前为 **0.3.0+20261206**（只标识本导播台壳；内嵌时序 jar 仍为 **0.1.15_modify**，勿与壳版本混读）
+
+相对 **v0.2.20**（**v0.3.0** Release）：
+
+- 拉丁/数字 UI 字体为 Arial（PR #106、#108 文档对齐）
+- 轮胎 compound 字母更轻字重；曾试 0.08em 光学微调后撤掉（PR #104、#105）
+- 成绩榜与赛段成绩的「轮胎」列：表头与胎种徽章作为一组整体居中（最终 #122；#120–#121 为过渡）
+- 裁切 STOP 状态徽章，去掉旁边杂点（PR #119）
+- 夜间主题：「已连接」与排名下降箭头用官方 F1 红（`#e10600` / `--accent`）；排名上升箭头仍用个人最佳绿，不与中性胎绿混用（PR #123）
+- 换位箭头展示约 **2s**（PR #102）；修复：动画中途的 live tick 不再提前清掉箭头（PR #100）
+- 顶栏场次条在名称旁显示生命周期状态；悬停不再每秒改 tooltip 倒计时（防闪烁）（PR #107、#110）
+- 场次条与赛道旗条改为单层胶囊样式（PR #111）
+- 标题栏连接 / `rcStatus` 芯片缩短，详情移到标题 tooltip（PR #109）
+- 主视图副标题：场次与状态用空格连接，无中点（PR #112）
+- 启动：先等到 `/api/health` 再开导播台窗，修复 `:8720` 绑定竞态（PR #113）
+- 导播台使用独立 Edge 配置 `%LOCALAPPDATA%\F1-Director\edge-profile`，与日常 Edge 分离；该配置禁止登录与同步；`minimum_font_size` 为 11。扩展仅能通过 `director\Manage-DirectorExtensions.cmd` 装进这份配置；不修改日常 Edge User Data（PR #114、#115、#117、#118）
+- 直播填裁过程中地址栏仍可用；改流地址会退出裁切（PR #116）
+- 正赛估计赛道图：自有赛段窗口与间隔间距（PR #103）；修复：领先者迷你赛段先 tick 时 follower 不再猛回弹（PR #101）
 
 相对 **v0.2.19**（**v0.2.20** Release）：
 
@@ -17,7 +34,7 @@
 
 相对 **v0.2.18**（**v0.2.19** Release）：
 
-- 导播台 `--app` 使用独立 Edge/Chrome 配置文件（`%LOCALAPPDATA%\F1-Director\edge-profile`），与日常浏览器分离；新配置默认无扩展，可用 `director\Manage-DirectorExtensions.cmd` 仅在该配置里装扩展
+- 导播台 Edge `--app` 窗口启动时禁用扩展（`--disable-extensions`），避免 AdGuard 等影响界面；日常 Edge 不受影响（PR #88）
 - 估计赛道图：停车或迷你赛段 2052 时，点冻在最后一格，已超前的会回抽；卢赛尔起终点按 FIA 计时线校准（PR #89）
 - 补上 2027 赛道轮廓：巴林正赛（bahrain-1）、阿尔加维 / 波尔蒂芒、伊斯坦布尔、马德里 Madring，并校准起点与朝向（PR #90）
 - 练习 / 排位场次结束后，清掉赛道上的停车点；进行中仍保留；正赛 / 冲刺规则不变（PR #91）
@@ -60,7 +77,7 @@
 
 0.2.13 已有：锁定估计赛道图观感（#38–#42，不再改算法：Scheme 3 hold-cruise、同一圈迷你赛段棘轮 + 空洞不信任、曲率巡航 PACE_STRAIGHT 1.15 / PACE_CORNER 0.55 / K 带 10–48 / TAU 120ms；本地 SVG 折线曲率，不是 GPS）、窗口标题从 VERSION 短号写入、共享 `translations.rctrans` 覆盖车手/用语（#36）。
 
-0.2.12 已有：Scheme 3 追赶巡航、rotate-then-fit 朝向、flagBounds 旗语、布局保活赛道图 iframe、空状态「等待成绩数据」、心跳 4s / goodbye ~3s / 失联 ~5s、排名换行 1s。
+0.2.12 已有：Scheme 3 追赶巡航、rotate-then-fit 朝向、flagBounds 旗语、布局保活赛道图 iframe、空状态「等待成绩数据」、心跳 4s / goodbye ~3s / 失联 ~5s、排名换行 1s（**0.3.0** 起约为 2s，见上方变更）。
 
 ---
 
@@ -94,13 +111,13 @@
 
 ![进站 P 徽章悬停提示](docs/pit-bay-tooltip.png)
 
-排名换行：成绩榜和赛段成绩在名次变化时，整行按车号滑到新位置（FLIP / `translateY`，约 **1s** / 1000ms ease），而不是一帧跳变。多车同时换位也会一起动；POS（以及成绩榜的差距列）等落到新位置后再改。`prefers-reduced-motion` 时跳过动画、直接落位。这和 jar 下发的掉位闪烁 / ↓N（drop5 / drop10 / flash）是两套效果，互不影响。
+排名换行：成绩榜和赛段成绩在名次变化时，整行按车号滑到新位置（FLIP / `translateY`，约 **2s** / 2000ms ease），而不是一帧跳变。多车同时换位也会一起动；POS（以及成绩榜的差距列）等落到新位置后再改。`prefers-reduced-motion` 时跳过动画、直接落位。这和 jar 下发的掉位闪烁 / ↓N（drop5 / drop10 / flash）是两套效果，互不影响。
 
-Rank swap: both the main timing board and the sector board slide rows to their new places when positions change (FLIP / `translateY`, ~1s / 1000ms ease) instead of jumping. Multi-car reshuffles animate together; POS (and timing gap/interval) update after the slide lands. `prefers-reduced-motion` skips the motion. Separate from the jar’s drop5/drop10/flash blink + ↓N.
+Rank swap: both the main timing board and the sector board slide rows to their new places when positions change (FLIP / `translateY`, ~2s / 2000ms ease) instead of jumping. Multi-car reshuffles animate together; POS (and timing gap/interval) update after the slide lands. `prefers-reduced-motion` skips the motion. Separate from the jar’s drop5/drop10/flash blink + ↓N.
 
 ![排名换行示意 / rank-swap demo](docs/rank-swap-demo.gif)
 
-原先约 320ms 的换位偏「一闪」；拉到 1s 后整行滑动更跟得上。左右对照是示意，不是实况截图。
+原先约 320ms 的换位偏「一闪」；拉到 1s 后整行滑动更跟得上；**当前**时长约为 2s。下面左右对照仍是历史示意（320ms vs 1s），不是实况截图。
 
 ![成绩榜换位时长对照示意：左约 320ms，右 1s](docs/rank-swap-320vs1s-before-after.gif)
 
@@ -163,7 +180,7 @@ Rank swap: both the main timing board and the sector board slide rows to their n
    - 资源管理器里直接显示赛车图标（图标已嵌进 exe，无需再生成 `.lnk`）  
    - 浏览器导播台标签 / Edge 应用窗也会用同一套 favicon（`director/assets/`）
 2. 也可以双击 `director\Start.cmd`（无自定义图标）。
-3. 脚本会：停掉旧实例 → 把 `director/` UI 发布到 `share/web/` → 用 `share/jre` 拉起 jar（端口 **8720**）→ 用 Edge/Chrome `--app=` 打开导播台。
+3. 脚本会：停掉旧实例 → 把 `director/` UI 发布到 `share/web/` → 用 `share/jre` 拉起 jar（端口 **8720**）→ 等到 `/api/health` 就绪 → 用 Edge/Chrome `--app=` 打开导播台。
 4. **关掉导播台标签/窗口后约 3 秒**会停 jar（`visibilitychange` hidden / `pagehide` / `fetchLater` → `/goodbye`）。F5 刷新不会误杀。切标签或最小化不会停服。若标签异常消失，约 **5 秒**无心跳也会停服（心跳间隔 **4 秒**）。也可随时 `director\Stop.cmd`。
 
 端口：
@@ -227,7 +244,7 @@ Rank swap: both the main timing board and the sector board slide rows to their n
 - 赛道图旗语：用现有 `track.yellowSectors` / `doubleYellowSectors` 上色（黄 / 深黄）。多数赛道按离线 `CIRCUIT_PHASE.flagBounds` 切弧（MultiViewer 裁判岗投到轮廓），`ring.count` 对不上 `flagCount` 时回退等分。巴林无相位、斯皮尔伯格投影离线、巴库中点不沿圈递增，这三站仍等分。红旗、安全车、虚拟安全车给整圈上色。没有弯道实测桩位。预览见上方效果图
 - 开赛前成绩榜 / 赛段成绩内容区居中「等待成绩数据」，无数据不显示表头；赛道图空文案稳定为「等待场次信息」
 - 轮胎扁圆徽章；成绩榜与**赛段成绩**斑马纹（`tbody` 兼容选择器）；强调色 F1 红 `#e10600`
-- 成绩榜 / 赛段成绩排名换行：名次变了时按车号 FLIP 滑动（约 1s / 1000ms），POS 落位后再改；`prefers-reduced-motion` 跳过。不是 jar 的 drop/flash 掉位闪烁
+- 成绩榜 / 赛段成绩排名换行：名次变了时按车号 FLIP 滑动（约 2s / 2000ms），POS 落位后再改；`prefers-reduced-motion` 跳过。不是 jar 的 drop/flash 掉位闪烁
 - 轮胎 `Compound`：官方 Stints 增量常只推圈数、不带胎种；jar `deepMerge` 不再用空 Compound 盖掉旧值，读胎种自新到旧扫 stint 并 sticky 最近一次非空，避免成绩榜灰色 `—`
 - 正赛预设种子：成绩榜略增高、赛道图略减矮（`director/layouts.json`）
 - 天气顶栏：气温、赛道温、湿度、风速风向（中文方位）、气压 hPa、降雨文案；悬停分项提示
