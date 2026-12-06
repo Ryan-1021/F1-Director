@@ -579,6 +579,8 @@ table.timing {
   table-layout: fixed;
   border-collapse: separate; border-spacing: 0;
   font-size: var(--board-fs, 12px); font-variant-numeric: tabular-nums;
+  /* Badge + stint laps width at 12px (.ttyre / .tlaps); px avoids th(9px) vs td ch skew. */
+  --tyre-stint-w: calc(1.65 * 12px + 6px + 14.671875px);
 }
 /* When JS stretches table height to fill the wrap, keep thead content-sized
    so leftover vertical space goes to body rows (no dead grey under P22). */
@@ -646,8 +648,8 @@ table.timing td.col-int {
 table.timing th.col-tyre,
 table.timing td.col-tyre {
   width: var(--w-tyre);
-  padding-left: 4px;
-  padding-right: 4px;
+  padding-left: max(4px, calc(50% - var(--tyre-stint-w) / 2));
+  padding-right: max(4px, calc(50% - var(--tyre-stint-w) / 2));
   text-align: left;
   vertical-align: middle;
 }
