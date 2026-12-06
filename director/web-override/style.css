@@ -648,10 +648,19 @@ table.timing td.col-int {
 table.timing th.col-tyre,
 table.timing td.col-tyre {
   width: var(--w-tyre);
-  padding-left: max(4px, calc(50% - var(--tyre-stint-w) / 2));
-  padding-right: max(4px, calc(50% - var(--tyre-stint-w) / 2));
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+/* Same inline width as .tyre-stint so 「轮胎」 left edge lines up with the badge when centered. */
+table.timing th.col-tyre .tyre-col-head {
+  display: inline-block;
+  width: var(--tyre-stint-w);
+  max-width: 100%;
   text-align: left;
   vertical-align: middle;
+  box-sizing: border-box;
 }
 table.timing th.col-pit,
 table.timing td.col-pit {
