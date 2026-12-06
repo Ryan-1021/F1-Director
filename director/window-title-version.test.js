@@ -122,8 +122,8 @@ assert(published.indexOf('<div class="logo"><span class="dot"></span> F1 导播�
   'stamping title does not touch the topbar logo');
 assert((published.match(/<title>/g) || []).length === 1, 'still a single <title>');
 
-var restamp = stampLikePs1(published, '0.3.0+20990101');
-assert(restamp.indexOf('<title>F1 导播台 · Director · v0.3.0</title>') !== -1,
+var restamp = stampLikePs1(published, '0.3.1+20990101');
+assert(restamp.indexOf('<title>F1 导播台 · Director · v0.3.1</title>') !== -1,
   'restamp replaces the previous short version');
 assert(restamp.indexOf('v' + liveShort) === -1, 'old short version is gone after restamp');
 
