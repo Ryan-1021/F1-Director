@@ -65,7 +65,8 @@ assert(RS.DURATION_MS === 2000, 'duration is 2s');
   assert(/--rank-swap-ms:\s*2000ms/.test(css), 'CSS --rank-swap-ms is 2000ms');
   assert(/--rank-swap-up:\s*var\(--sec-mini-green\)/.test(css),
     'CSS --rank-swap-up uses sec-mini-green');
-  assert(/--rank-swap-down:\s*#ff5a5a/.test(css), 'CSS --rank-swap-down is #ff5a5a');
+  assert(/--rank-swap-down:\s*var\(--accent\)/.test(css),
+    'CSS --rank-swap-down uses official F1 red (--accent)');
   assert(/table\.timing\.rank-swapping tr\.rank-swap-up > td\.num::before/.test(css),
     'CSS rank-swap-up arrow on td.num');
   assert(/table\.timing\.rank-swapping tr\.rank-swap-down > td\.num::before/.test(css),
