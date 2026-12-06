@@ -826,13 +826,34 @@
 
   var BOARD_EMPTY_COPY = '等待成绩数据';
 
+  function timingTyreHeaderInner(label) {
+    return el('span', 'tyre-col-head', label);
+  }
+
+  /** Timing board only: wrap existing plain 「轮胎」 th after CSS/JS upgrades. */
+  function upgradeTimingTyreHeader(table) {
+    if (!table || !table.classList.contains('timing') || table.classList.contains('sectors')) return;
+    var th = table.querySelector('th.col-tyre');
+    if (!th || th.querySelector('.tyre-col-head')) return;
+    var label = th.textContent;
+    th.textContent = '';
+    th.appendChild(timingTyreHeaderInner(label));
+  }
+
   function ensureBoardHeader(table, cols) {
     if (!table || !cols || !cols.length) return;
-    if (table.querySelector('th')) return;
+    if (table.querySelector('th')) {
+      upgradeTimingTyreHeader(table);
+      return;
+    }
     var head = el('tr');
     var i;
     for (i = 0; i < cols.length; i++) {
-      head.appendChild(el('th', cols[i].cls || null, cols[i].label));
+      var col = cols[i];
+      var th = el('th', col.cls || null);
+      if (col.id === 'tyre') th.appendChild(timingTyreHeaderInner(col.label));
+      else th.textContent = col.label;
+      head.appendChild(th);
     }
     if (table.firstChild) table.insertBefore(head, table.firstChild);
     else table.appendChild(head);
